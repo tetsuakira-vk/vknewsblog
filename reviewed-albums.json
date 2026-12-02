@@ -418,5 +418,16 @@
     "rating": 8,
     "type": "weekly",
     "postedAt": "2026-11-29T18:34:01.702Z"
+  },
+  {
+    "key": "classic::l'arc~en~ciel|tierra",
+    "artist": "L'Arc~en~Ciel",
+    "title": "L'Arc~en~Ciel – Tierra (1994): Classic Album Review",
+    "album": "Tierra",
+    "year": 1994,
+    "url": "https://vkchronicle.com/2026/12/l-arc-en-ciel-tierra-1994-classic-album-review/",
+    "rating": 9,
+    "type": "classic",
+    "postedAt": "2026-12-02T08:20:44.549Z"
   }
 ]
