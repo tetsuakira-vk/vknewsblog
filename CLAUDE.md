@@ -1,0 +1,27 @@
+# vknewsblog: the robot behind vkchronicle.com
+
+This repo finds Visual Kei news, writes posts and pushes them into a second repo, `vkchronicle`, which is the website. The two sit side by side in the same parent folder. `lib/paths.js` finds the site; GitHub Actions overrides it with `SITE_REPO_PATH`.
+
+It runs on GitHub Actions (`.github/workflows/scheduled-jobs.yml`), not on this computer. After each run it commits its own state files back here.
+
+## Before you start
+
+1. Run `git pull --ff-only` here and in `../vkchronicle`. The robot commits to both several times a day, so being behind is normal.
+2. If either pull refuses, stop and tell the user. Don't force, reset or discard anything.
+
+## Rules
+
+- **Running a script publishes to the live site.** Most scripts commit and push to `vkchronicle`. Ask the user before running one. To check code without publishing, use `node --check <file>`.
+- **Don't edit the state files by hand** (`posted*.json`, `recent-*.json`, `reviewed-albums.json` and similar). They stop duplicate posts, and the robot owns them. If one conflicts, keep GitHub's version.
+- **Never hardcode a folder path.** Import `siteRepo` from `lib/paths.js`.
+- **Check AI-written bios with `isRefusal` from `lib/refusal.js`** before saving them, so a refusal never reaches the site.
+- **Secrets live in `.env` here and in GitHub Actions secrets.** Never commit them. This repo is public.
+- A new scheduled job needs both its cron line and its step in the workflow file.
+
+## Where a change belongs
+
+- How posts are found, written, tagged or scheduled: here.
+- How the site looks, its pages, or fixing one published post: `../vkchronicle`.
+- If you change the format of something the robot writes (front matter, `_data` files), check the `vkchronicle` templates that read it, and change both together.
+
+After pushing, check the next run: `gh run list -R tetsuakira-vk/vknewsblog -L 3`.
