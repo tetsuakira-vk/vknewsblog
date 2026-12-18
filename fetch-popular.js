@@ -12,8 +12,9 @@ import { execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import * as cheerio from 'cheerio';
 import { pushWithRebase } from './lib/jekyll.js';
+import { siteRepo } from './lib/paths.js';
 
-const SITE_REPO_PATH = process.env.SITE_REPO_PATH || '/Users/robertnelson/vkchronicle';
+const SITE_REPO_PATH = siteRepo;
 const POSTS_DIR = `${SITE_REPO_PATH}/_posts`;
 const OUT_FILE = `${SITE_REPO_PATH}/_data/popular_posts.yml`;
 const TOP_N = 20;

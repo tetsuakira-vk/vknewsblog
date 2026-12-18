@@ -17,6 +17,7 @@ import path from 'path';
 import * as cheerio from 'cheerio';
 import { fetchAndSavePopularAndBirthdays } from './fetch-popular.js';
 import { pushWithRebase } from './lib/jekyll.js';
+import { siteRepo } from './lib/paths.js';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -26,7 +27,7 @@ const REVIEWED_FILE = './reviewed-albums.json';
 const MONTHLY_VIDEOS_FILE = './monthly-videos.json';
 const RECENT_POSTS_FILE = './recent-posts.json';
 const BAND_PROFILES_FILE = './band-profiles.json';
-const SITE_REPO_PATH = process.env.SITE_REPO_PATH || '/Users/robertnelson/vkchronicle';
+const SITE_REPO_PATH = siteRepo;
 const SITE_BASE_URL = 'https://vkchronicle.com';
 const MAX_POSTS_PER_RUN = 5;
 const MAX_ITEM_AGE_DAYS = 30; // ignore feed items older than this

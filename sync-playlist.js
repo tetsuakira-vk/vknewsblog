@@ -17,10 +17,11 @@ import { execSync } from 'child_process';
 import { google } from 'googleapis';
 import { fileURLToPath } from 'url';
 import { pushWithRebase } from './lib/jekyll.js';
+import { siteRepo } from './lib/paths.js';
 
 const MONTHLY_FILE = './monthly-videos.json';
 const SYNCED_FILE  = './synced-playlist.json'; // tracks which video IDs are already in the playlist
-const SITE_REPO    = '/Users/robertnelson/vkchronicle';
+const SITE_REPO    = siteRepo;
 const ENV_FILE     = new URL('.env', import.meta.url).pathname;
 const DRY_RUN      = process.argv.includes('--dry');
 

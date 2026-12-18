@@ -20,8 +20,10 @@ import 'dotenv/config';
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'fs';
 import Anthropic from '@anthropic-ai/sdk';
 import * as cheerio from 'cheerio';
+import { isRefusal } from './lib/refusal.js';
+import { siteRepo } from './lib/paths.js';
 
-const BANDS_DIR     = '/Users/robertnelson/vkchronicle/_bands';
+const BANDS_DIR     = `${siteRepo}/_bands`;
 const SLUG_MAP_FILE = 'band-slugs.json';
 const DELAY_MS      = 2000; // polite delay between bands when running --all
 
@@ -81,6 +83,8 @@ function reassemble(fm, body) {
 
 // ─── Wikipedia ────────────────────────────────────────────────────────────────
 
+const MUSIC_WORDS = /\b(band|musician|singer|vocalist|guitarist|bassist|drummer|rock|metal|visual kei|album|single|record label)\b/i;
+
 async function fetchWikipedia(bandName) {
   // REST summary API handles case and redirects automatically.
   // Try plain name first, then "(band)" disambiguation.
@@ -114,6 +118,8 @@ async function fetchWikipedia(bandName) {
       const rawThumb = data.thumbnail?.source || null;
       // Skip GIF and SVG-source thumbnails (maps, diagrams, logos)
       const thumb = rawThumb && !rawThumb.match(/\.gif[/?]|\.svg[/?]/i) ? rawThumb : null;
+      // Skip same-name articles that aren't about a musical act (e.g. "Liz" the given name)
+      if (text && !MUSIC_WORDS.test(text + ' ' + desc)) continue;
       if (text && text.length > 80) return { text, thumbnail: thumb };
     } catch { continue; }
   }
@@ -401,6 +407,12 @@ async function enrichBand(anthropic, file, slugMap) {
   // Synthesise bio with Claude
   console.log(`  Claude: synthesising bio...`);
   const bio = await synthesiseBio(anthropic, bandName, { wikipedia, lastfm, discography, existingTags: tags, status });
+
+  if (isRefusal(bio)) {
+    writeFileSync(filePath, reassemble(newFm, body), 'utf8');
+    console.log(`  ⚠ Claude declined to write a bio — existing bio kept. Reply was: ${bio.slice(0, 120)}...`);
+    return;
+  }
 
   const result = reassemble(newFm, '\n' + bio + '\n');
   writeFileSync(filePath, result, 'utf8');

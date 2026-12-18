@@ -10,8 +10,9 @@ import { readFileSync, writeFileSync, readdirSync } from 'fs';
 import { execSync } from 'child_process';
 import * as cheerio from 'cheerio';
 import { pushWithRebase } from './lib/jekyll.js';
+import { siteRepo } from './lib/paths.js';
 
-const SITE_REPO_PATH = '/Users/robertnelson/vkchronicle';
+const SITE_REPO_PATH = siteRepo;
 
 async function canonicalizeVKArtistName(name) {
   if (!name) return name;

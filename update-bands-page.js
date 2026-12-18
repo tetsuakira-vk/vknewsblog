@@ -15,6 +15,7 @@
 import 'dotenv/config';
 import Anthropic from '@anthropic-ai/sdk';
 import * as cheerio from 'cheerio';
+import { isRefusal } from './lib/refusal.js';
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import path from 'path';
 import { updateJekyllPage, batchUpdateJekyll, readdirSync, SITE_REPO_PATH } from './lib/jekyll.js';
@@ -215,7 +216,8 @@ Do not invent specific dates or albums you are not sure about — keep it genera
 Output only the bio text, no headings or labels.`,
       }],
     });
-    return msg.content[0]?.text?.trim() || '';
+    const text = msg.content[0]?.text?.trim() || '';
+    return isRefusal(text) ? '' : text;
   } catch { return ''; }
 }
 
@@ -277,7 +279,8 @@ function buildBandMarkdown(band, data, recentPosts = []) {
   const topTracks = [...new Set(data.topTracks || [])].slice(0, 5);
 
   // Strip any leading markdown heading from bio (old cached bios included "# BandName")
-  const bio = (data.bio || '').replace(/^#+\s+[^\n]+\n+/, '').trim();
+  let bio = (data.bio || '').replace(/^#+\s+[^\n]+\n+/, '').trim();
+  if (bio && isRefusal(bio)) bio = ''; // never publish a cached refusal
 
   let fm = '---\n';
   fm += `layout: band\n`;
@@ -418,7 +421,7 @@ async function main() {
     const key = bandKey(band.displayName);
     const entry = cache[key] || {};
     const bio = entry.bio || '';
-    if (bio.length > 100 && !bio.startsWith('Listen to')) continue;
+    if (bio.length > 100 && !isRefusal(bio) && !bio.startsWith('Listen to')) continue;
     process.stdout.write(`  Bio for ${band.displayName}...`);
     const generated = await generateBandBio(band, entry);
     if (generated) {

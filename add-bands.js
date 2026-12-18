@@ -18,8 +18,10 @@ import { readFileSync, writeFileSync, readdirSync, existsSync } from 'fs';
 import { execSync } from 'child_process';
 import * as cheerio from 'cheerio';
 import { pushWithRebase } from './lib/jekyll.js';
+import { isRefusal as isClaudeRefusal } from './lib/refusal.js';
+import { siteRepo } from './lib/paths.js';
 
-const SITE_REPO_PATH = '/Users/robertnelson/vkchronicle';
+const SITE_REPO_PATH = siteRepo;
 const BANDS_DIR = `${SITE_REPO_PATH}/_bands`;
 const COMMIT_EVERY = 10;
 
@@ -169,7 +171,7 @@ const REFUSAL_PATTERNS = [
 
 function isRefusal(text) {
   const lower = text.toLowerCase();
-  return REFUSAL_PATTERNS.some(p => lower.includes(p));
+  return isClaudeRefusal(text) || REFUSAL_PATTERNS.some(p => lower.includes(p));
 }
 
 async function generateProfile(anthropic, bandName) {

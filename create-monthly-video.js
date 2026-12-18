@@ -25,12 +25,13 @@ import {
 import { google } from 'googleapis';
 import path from 'path';
 import { pushWithRebase } from './lib/jekyll.js';
+import { siteRepo } from './lib/paths.js';
 
 const YTDLP        = '/Library/Frameworks/Python.framework/Versions/3.13/bin/yt-dlp';
 const FFMPEG       = '/usr/local/bin/ffmpeg';
 const FFPROBE      = '/usr/local/bin/ffprobe';
 const MONTHLY_FILE = './monthly-videos.json';
-const SITE_REPO    = '/Users/robertnelson/vkchronicle';
+const SITE_REPO    = siteRepo;
 const WORK_DIR     = '/tmp/vk-monthly-video';
 
 const CLIP_START  = 30;   // seconds into each video to begin (skip intros)

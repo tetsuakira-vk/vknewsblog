@@ -28,9 +28,10 @@ import { google } from 'googleapis';
 import * as cheerio from 'cheerio';
 import path from 'path';
 import { pushWithRebase } from './lib/jekyll.js';
+import { siteRepo } from './lib/paths.js';
 
-const BANDS_DIR    = '/Users/robertnelson/vkchronicle/_bands';
-const SITE_REPO    = '/Users/robertnelson/vkchronicle';
+const BANDS_DIR    = `${siteRepo}/_bands`;
+const SITE_REPO    = siteRepo;
 const COMMIT_EVERY = 20;
 
 // ─── Args ─────────────────────────────────────────────────────────────────────

@@ -19,8 +19,9 @@ import { readFileSync, writeFileSync, existsSync, readdirSync } from 'fs';
 import { execSync } from 'child_process';
 import path from 'path';
 import { pushWithRebase } from './lib/jekyll.js';
+import { siteRepo } from './lib/paths.js';
 
-const SITE_REPO    = process.env.SITE_REPO_PATH || '/Users/robertnelson/vkchronicle';
+const SITE_REPO    = siteRepo;
 const POSTS_DIR    = `${SITE_REPO}/_setlists`;
 const BANDS_DIR    = `${SITE_REPO}/_bands`;
 const TRACKING     = 'posted-livefans.json';

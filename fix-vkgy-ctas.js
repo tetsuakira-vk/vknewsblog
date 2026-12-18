@@ -9,8 +9,9 @@
  */
 
 import { readdirSync, readFileSync, writeFileSync } from 'fs';
+import { siteRepo } from './lib/paths.js';
 
-const POSTS_DIR = '/Users/robertnelson/vkchronicle/_posts';
+const POSTS_DIR = `${siteRepo}/_posts`;
 
 // Known source domains — used to detect site-specific CTAs
 const SOURCE_DOMAINS = [
