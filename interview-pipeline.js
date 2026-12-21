@@ -26,6 +26,8 @@ import path from 'path';
 import { pushWithRebase } from './lib/jekyll.js';
 import { siteRepo } from './lib/paths.js';
 import { findPostBySource } from './lib/duplicates.js';
+import { findPostImage, isBlockedImage } from './lib/images.js';
+import { proxiedImageUrl } from './lib/jekyll.js';
 
 const SITE_REPO    = siteRepo;
 const POSTS_DIR    = `${SITE_REPO}/_posts`;
@@ -581,6 +583,12 @@ async function main() {
     if (DRY) {
       console.log(`  [dry] Would publish: ${enTitle}`);
       continue;
+    }
+
+    if (isBlockedImage(item.image)) {
+      const found = await findPostImage({ artist: bandName, headline: enTitle });
+      item.image = proxiedImageUrl(found.url);
+      console.log(`  → Image from ${found.via}`);
     }
 
     // Write post
