@@ -15,6 +15,8 @@ It runs on GitHub Actions (`.github/workflows/scheduled-jobs.yml`), not on this 
 - **Don't edit the state files by hand** (`posted*.json`, `recent-*.json`, `reviewed-albums.json` and similar). They stop duplicate posts, and the robot owns them. If one conflicts, keep GitHub's version.
 - **Never hardcode a folder path.** Import `siteRepo` from `lib/paths.js`.
 - **Check AI-written bios with `isRefusal` from `lib/refusal.js`** before saving them, so a refusal never reaches the site.
+- **Never put a vk.gy picture on a post.** It blocks our image proxy, so the picture dies later. Use `findPostImage` from `lib/images.js`.
+- **Duplicate checks live in `lib/duplicates.js`** and read the site's own `_posts`. `recent-titles.json` is no longer used.
 - **Secrets live in `.env` here and in GitHub Actions secrets.** Never commit them. This repo is public.
 - A new scheduled job needs both its cron line and its step in the workflow file.
 

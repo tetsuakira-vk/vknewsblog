@@ -18,6 +18,7 @@ import 'dotenv/config';
 import Anthropic from '@anthropic-ai/sdk';
 import { readFileSync, existsSync } from 'fs';
 import { publishToJekyll } from './lib/jekyll.js';
+import { isBlockedImage } from './lib/images.js';
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const RECENT_POSTS_FILE = './recent-posts.json';
@@ -134,7 +135,7 @@ async function main() {
     return;
   }
 
-  const imageUrl = posts.find(p => p.image)?.image
+  const imageUrl = posts.find(p => p.image && !isBlockedImage(p.image))?.image
     || 'https://vkchronicle.com/assets/images/placeholder.jpg';
 
   const postUrl = publishToJekyll(

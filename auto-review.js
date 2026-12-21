@@ -14,6 +14,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import * as cheerio from 'cheerio';
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import path from 'path';
+import { findPostImage } from './lib/images.js';
 import { publishToJekyll, SITE_REPO_PATH, pingSitemap } from './lib/jekyll.js';
 
 const anthropic    = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -122,21 +123,6 @@ function formatLabel(fmt) {
   if (fmt === 'ep')               return 'EP Review';
   if (fmt.includes('album'))      return 'Album Review';
   return 'Review';
-}
-
-// ─── Album art (iTunes fallback) ──────────────────────────────────────────────
-
-async function fetchAlbumArt(artist, title) {
-  try {
-    const q   = encodeURIComponent(`${artist} ${title}`);
-    const res = await fetch(`https://itunes.apple.com/search?term=${q}&entity=album&limit=5`,
-      { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return null;
-    const data  = await res.json();
-    const match = data.results?.find(r => r.artistName.toLowerCase().includes(artist.toLowerCase()))
-      || data.results?.[0];
-    return match?.artworkUrl100?.replace('100x100bb', '600x600bb') || null;
-  } catch { return null; }
 }
 
 // ─── Reviewed tracking ────────────────────────────────────────────────────────
@@ -291,9 +277,11 @@ async function main() {
   console.log(`  Title: "${review.title}"`);
   console.log(`  Rating: ${review.rating}/10`);
 
-  // Prefer vk.gy cover → iTunes fallback
-  let imageUrl = pick.image || await fetchAlbumArt(pick.artist, pick.title);
-  if (imageUrl) console.log('  Cover image found');
+  // pick.image is on vk.gy, which blocks us — see lib/images.js
+  const { url: imageUrl, via } = await findPostImage({
+    artist: pick.artist, release: pick.title, headline: pick.title, youtubeId: pick.youtube_id,
+  });
+  console.log(`  Image from ${via}`);
 
   const content = review.content
     + (review.rating ? `\n\n**Rating: ${review.rating}/10**` : '')

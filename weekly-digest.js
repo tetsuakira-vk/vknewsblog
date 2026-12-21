@@ -13,6 +13,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { readFileSync, existsSync, readdirSync } from 'fs';
 import path from 'path';
 import { publishToJekyll, pingSitemap, SITE_REPO_PATH } from './lib/jekyll.js';
+import { isBlockedImage } from './lib/images.js';
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const RECENT_POSTS_FILE = './recent-posts.json';
@@ -92,7 +93,7 @@ CONTENT:
 
 function buildDigestContent(digest, posts) {
   const linkList = posts.map(p => {
-    const img = p.image
+    const img = p.image && !isBlockedImage(p.image)
       ? `[![](${p.image})](${p.url})\n`
       : '';
     return `${img}- [${p.title}](${p.url})`;

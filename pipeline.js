@@ -16,13 +16,14 @@ import { execSync } from 'child_process';
 import path from 'path';
 import * as cheerio from 'cheerio';
 import { fetchAndSavePopularAndBirthdays } from './fetch-popular.js';
-import { pushWithRebase } from './lib/jekyll.js';
+import { pushWithRebase, proxiedImageUrl } from './lib/jekyll.js';
+import { findPostImage, isBlockedImage, isImageAccessible, loadUsedImages, normalizeName, originalImageUrl } from './lib/images.js';
+import { findDuplicateStory, findPostBySource } from './lib/duplicates.js';
 import { siteRepo } from './lib/paths.js';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const POSTED_FILE = './posted.json';
-const RECENT_TITLES_FILE = './recent-titles.json';
 const REVIEWED_FILE = './reviewed-albums.json';
 const MONTHLY_VIDEOS_FILE = './monthly-videos.json';
 const RECENT_POSTS_FILE = './recent-posts.json';
@@ -31,7 +32,6 @@ const SITE_REPO_PATH = siteRepo;
 const SITE_BASE_URL = 'https://vkchronicle.com';
 const MAX_POSTS_PER_RUN = 5;
 const MAX_ITEM_AGE_DAYS = 30; // ignore feed items older than this
-const DUPLICATE_WINDOW_HOURS = 720; // suppress same-band stories within this window (30 days)
 
 // These sources are VK-dedicated — every item passes through
 // NOTE: jrockrevolution.com, jrocknews.com, jame-world.com, aramajapan.com, jpopgo.co.uk
@@ -261,30 +261,11 @@ function isVKContent(item) {
   return hasVKKeyword(titleAndSnippet);
 }
 
-// ─── Duplicate story detection ────────────────────────────────────────────────
-
-function loadRecentTitles() {
-  if (!existsSync(RECENT_TITLES_FILE)) return [];
-  try { return JSON.parse(readFileSync(RECENT_TITLES_FILE, 'utf8')); } catch { return []; }
-}
-
-function saveRecentTitles(titles) {
-  const cutoff = Date.now() - DUPLICATE_WINDOW_HOURS * 3600 * 1000;
-  writeFileSync(RECENT_TITLES_FILE, JSON.stringify(titles.filter(t => t.ts > cutoff), null, 2));
-}
-
-function isDuplicateStory(newTitle, recentTitles) {
-  const cutoff = Date.now() - DUPLICATE_WINDOW_HOURS * 3600 * 1000;
-  const newWords = newTitle.toLowerCase().split(/\s+/).filter(w => w.length > 2);
-  for (const { title, ts } of recentTitles) {
-    if (ts < cutoff) continue;
-    const existingWords = title.toLowerCase().split(/\s+/).filter(w => w.length > 2);
-    // Count shared words — 3+ in common between short titles = likely same story
-    const overlap = newWords.filter(w => existingWords.includes(w)).length;
-    const threshold = Math.min(3, Math.floor(newWords.length * 0.4));
-    if (overlap >= threshold) return true;
-  }
-  return false;
+// The interview script reads the same Barks V-ROCK interviews
+function isBarksInterview(item) {
+  return /barks\.jp/.test(item.link || '')
+    && /【[^】]*インタビュー/.test(item.title || '')
+    && (item.categories || []).some(c => c === 'V-ROCK' || String(c).includes('ヴィジュアル'));
 }
 
 function itemId(item) {
@@ -362,218 +343,7 @@ async function fetchArticleContent(url) {
   }
 }
 
-// ─── Image validation ────────────────────────────────────────────────────────
-
-async function isImageAccessible(url) {
-  if (!url) return false;
-  const proxied = `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=400&output=jpg`;
-  try {
-    // Use GET with Range to actually pull a few bytes — HEAD passes on many servers
-    // that block the real browser GET (hotlink protection, CDN rules, etc.)
-    const res = await fetch(proxied, {
-      method: 'GET',
-      headers: { Range: 'bytes=0-1023' },
-      signal: AbortSignal.timeout(10000),
-    });
-    const ct = res.headers.get('content-type') || '';
-    return (res.ok || res.status === 206) && ct.startsWith('image/');
-  } catch {
-    return false;
-  }
-}
-
-// ─── YouTube thumbnail ────────────────────────────────────────────────────────
-
-// Tries maxresdefault → hqdefault → mqdefault in order; returns first accessible URL.
-// YouTube thumbnails are always public but maxresdefault doesn't exist for all videos.
-async function fetchYoutubeThumbnail(videoId) {
-  if (!videoId) return null;
-  const qualities = ['maxresdefault', 'hqdefault', 'mqdefault'];
-  for (const q of qualities) {
-    const url = `https://img.youtube.com/vi/${videoId}/${q}.jpg`;
-    const ok = await isImageAccessible(url);
-    if (ok) {
-      console.log(`  → YouTube thumbnail (${q}): ${videoId}`);
-      return url;
-    }
-  }
-  return null;
-}
-
-// ─── vk.gy artist image lookup ───────────────────────────────────────────────
-
-const BAND_IMAGE_CACHE_FILE = './band-images.json';
-const VKGY_NEGATIVE_TTL = 7 * 24 * 3600 * 1000; // re-check not-found entries after 7 days
-
-function loadBandImageCache() {
-  if (!existsSync(BAND_IMAGE_CACHE_FILE)) return {};
-  try { return JSON.parse(readFileSync(BAND_IMAGE_CACHE_FILE, 'utf8')); } catch { return {}; }
-}
-
-function saveBandImageCache(cache) {
-  writeFileSync(BAND_IMAGE_CACHE_FILE, JSON.stringify(cache, null, 2));
-}
-
-// /images/176872/acme-multiple-people/ → https://vk.gy/images/176872-acme-multiple-people.jpg
-function vkgyHrefToImageUrl(href) {
-  const m = href.match(/\/images\/(\d+)\/([^/?&]+)/);
-  if (!m) return null;
-  return `https://vk.gy/images/${m[1]}-${m[2]}.jpg`;
-}
-
-function toVkgySlug(name) {
-  return name.toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
-async function fetchVkgyArtistImage(artistName) {
-  if (!artistName) return null;
-
-  const cache = loadBandImageCache();
-  const key = artistName.toLowerCase().trim();
-  const now = Date.now();
-
-  // Positive hit — cached forever
-  if (cache[key]?.url) return cache[key].url;
-  // Negative hit — skip if recent
-  if (cache[key] && cache[key].url === null && now - cache[key].ts < VKGY_NEGATIVE_TTL) return null;
-
-  console.log(`  → vk.gy image lookup: "${artistName}"`);
-  const headers = { 'User-Agent': 'Mozilla/5.0 (compatible; VKNewsBot/1.0; +https://vkchronicle.com)' };
-  const miss = () => { cache[key] = { url: null, ts: now }; saveBandImageCache(cache); return null; };
-
-  try {
-    // Step 1: try the direct slug URL first
-    let pageHtml = null;
-    const slug = toVkgySlug(artistName);
-    const directRes = await fetch(`https://vk.gy/${slug}`, { headers, signal: AbortSignal.timeout(10000) });
-    if (directRes.ok) {
-      const html = await directRes.text();
-      if (html.includes('artist__') || html.includes('/images/')) pageHtml = html;
-    }
-
-    // Step 2: if direct miss, search for the artist
-    if (!pageHtml) {
-      const searchRes = await fetch(`https://vk.gy/?q=${encodeURIComponent(artistName)}`, {
-        headers, signal: AbortSignal.timeout(10000),
-      });
-      if (!searchRes.ok) return miss();
-      const searchHtml = await searchRes.text();
-      const $s = cheerio.load(searchHtml);
-
-      // Artist pages are at /{slug} — single path segment, no sub-paths
-      let artistHref = null;
-      $s('a[href]').each((_, el) => {
-        if (artistHref) return;
-        const href = $s(el).attr('href') || '';
-        if (/^\/[a-z0-9][a-z0-9-]*$/.test(href)) artistHref = href;
-      });
-      if (!artistHref) return miss();
-
-      const pageRes = await fetch(`https://vk.gy${artistHref}`, { headers, signal: AbortSignal.timeout(10000) });
-      if (!pageRes.ok) return miss();
-      pageHtml = await pageRes.text();
-    }
-
-    // Step 3: find a "multiple-people" gallery link (group photo)
-    const $ = cheerio.load(pageHtml);
-    const galleryHrefs = [];
-    $('a[href*="/images/"]').each((_, el) => {
-      const href = $(el).attr('href') || '';
-      if (/\/images\/\d+\/[^/]+/.test(href)) galleryHrefs.push(href);
-    });
-
-    const groupHref = galleryHrefs.find(h => h.includes('multiple-people'));
-    if (!groupHref) return miss(); // no group photo — don't use single-member shots
-
-    const imageUrl = vkgyHrefToImageUrl(groupHref);
-    if (!imageUrl) return miss();
-
-    // Step 4: verify it's actually accessible
-    const ok = await isImageAccessible(imageUrl);
-    if (!ok) return miss();
-
-    console.log(`  → vk.gy group photo: ${imageUrl}`);
-    cache[key] = { url: imageUrl, ts: now };
-    saveBandImageCache(cache);
-    return imageUrl;
-
-  } catch (err) {
-    console.warn(`  → vk.gy lookup failed for "${artistName}": ${err.message}`);
-    return null; // don't cache errors — could be transient
-  }
-}
-
-// ─── Last.fm artist photo fallback ───────────────────────────────────────────
-
-// Query MusicBrainz for the canonical artist name, preferring results with
-// a "visual kei" disambiguation — handles odd spellings and all-caps VK names.
-async function canonicalizeVKArtistName(name) {
-  if (!name) return name;
-  try {
-    const res = await fetch(
-      `https://musicbrainz.org/ws/2/artist/?query=${encodeURIComponent(name)}&limit=5&fmt=json`,
-      {
-        headers: { 'User-Agent': 'VKChronicle/1.0 (vkchronicle.com)' },
-        signal: AbortSignal.timeout(8000),
-      }
-    );
-    if (!res.ok) return name;
-    const data = await res.json();
-    const artists = data.artists || [];
-    // Prefer a high-confidence result with visual kei disambiguation
-    const vkMatch = artists.find(a =>
-      a.score >= 60 && a.disambiguation?.toLowerCase().includes('visual kei')
-    );
-    if (vkMatch) return vkMatch.name;
-    // Fall back to top result if confident enough
-    if (artists[0]?.score >= 80) return artists[0].name;
-    return name;
-  } catch {
-    return name;
-  }
-}
-
-async function fetchItunesArtistImage(artistName) {
-  if (!artistName) return null;
-  try {
-    const res = await fetch(
-      `https://itunes.apple.com/search?term=${encodeURIComponent(artistName)}&country=jp&entity=musicArtist&limit=1`,
-      { signal: AbortSignal.timeout(8000) }
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    const artist = data.results?.[0];
-    if (!artist?.artworkUrl100) return null;
-    // Upscale the 100x100 thumbnail to 600x600
-    return artist.artworkUrl100.replace('100x100bb', '600x600bb');
-  } catch {
-    return null;
-  }
-}
-
-async function fetchArtistPhoto(artistName) {
-  if (!artistName) return null;
-  try {
-    const url = `https://www.last.fm/music/${encodeURIComponent(artistName)}`;
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const $ = cheerio.load(html);
-    const img = $('meta[property="og:image"]').attr('content');
-    const LASTFM_BLANK_HASH = '2a96cbd8b46e442fc41c2b86b821562f';
-    if (img && img.startsWith('http') && !img.includes('placeholder') && !img.includes('/meta/') && !img.includes('/avatar') && !img.includes(LASTFM_BLANK_HASH)) return img;
-    return null;
-  } catch {
-    return null;
-  }
-}
+// ─── Artist name ─────────────────────────────────────────────────────────────
 
 // Extract the artist name from a Claude-generated post title (first 1-3 words before a verb/preposition)
 function extractArtistFromTitle(title) {
@@ -587,6 +357,14 @@ function extractArtistFromTitle(title) {
   if (m) return m[1].trim();
   // Fallback: first 3 words
   return title.split(/\s+/).slice(0, 3).join(' ');
+}
+
+// The act a post is about: the label named in the headline, else a guess from the title
+function findArtist(title, labels) {
+  const headline = normalizeName(title);
+  const topic = /^(visual kei|news|tour|live|single|album|ep|mv|cover|interview|music video|streaming|japan)$|release|announcement/i;
+  const named = labels.filter(l => !topic.test(l) && normalizeName(l) && headline.includes(normalizeName(l)));
+  return named.sort((a, b) => b.length - a.length)[0] || extractArtistFromTitle(title);
 }
 
 // ─── Telegram notifications ───────────────────────────────────────────────────
@@ -691,21 +469,6 @@ CONTENT:
   };
 }
 
-
-// Domains known to block external image requests even through proxy
-const BLOCKED_IMAGE_DOMAINS = [
-  'cdn.jrockone.com',
-  'cdn.discoursecdn.com',  // Discourse forum CDN
-  'pbs.twimg.com',         // Twitter CDN — blocks hotlinking
-  'scontent.cdninstagram.com', // Instagram CDN — blocks hotlinking
-  'scontent-*.cdninstagram.com',
-];
-
-function proxiedImageUrl(url) {
-  if (!url) return null;
-  if (BLOCKED_IMAGE_DOMAINS.some(d => url.includes(d))) return null;
-  return `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=800&output=jpg`;
-}
 
 async function fetchVKDBNewsItems() {
   const BASE = 'http://www.vkdb.jp';
@@ -839,6 +602,12 @@ async function fetchClubZyNewsItems() {
           return;
         }
 
+        // Skip notices about their own site (holiday closure, maintenance)
+        if (/休業|メンテナンス|お問い合わせ|利用規約|プライバシーポリシー/.test(title)) {
+          console.log(`  → Skipping club-zy.com site notice: ${title.slice(0, 60)}`);
+          return;
+        }
+
         // Parse date from <time datetime="YYYY-MM-DD"> inside the link
         const datetime = $(el).find('time').attr('datetime'); // "2026-05-08"
         const isoDate = datetime
@@ -885,7 +654,7 @@ async function publishToJekyll({ title, labels, content }, item, imageUrl, relat
   const labelsYaml = `[${labels.map(l => `"${l.replace(/"/g, '\\"')}"`).join(', ')}]`;
 
   let frontMatter = `---\nlayout: post\ntitle: "${safeTitle}"\ndate: ${date.toISOString()}\nlabels: ${labelsYaml}\nsource: "${item.link}"\n`;
-  if (imageUrl)      frontMatter += `image: "${proxiedImageUrl(imageUrl)}"\n`;
+  if (imageUrl)      frontMatter += `image: "${proxiedImageUrl(imageUrl, 800)}"\n`;
   if (youtubeId)     frontMatter += `youtube_id: "${youtubeId}"\n`;
   if (bandProfile)   frontMatter += `band_profile_url: "${bandProfile.url}"\nband_profile_name: "${bandProfile.name}"\n`;
   if (relatedReview) frontMatter += `related_review_url: "${relatedReview.url}"\nrelated_review_title: "${relatedReview.title?.replace(/"/g, '\\"')}"\n`;
@@ -925,9 +694,6 @@ async function main() {
   const posted = existsSync(POSTED_FILE)
     ? new Set(JSON.parse(readFileSync(POSTED_FILE, 'utf8')))
     : new Set();
-
-  // Load recent titles for duplicate detection
-  const recentTitles = loadRecentTitles();
 
   // Load reviewed albums for internal linking
   const reviewedAlbums = loadReviewedAlbums();
@@ -1016,6 +782,20 @@ async function main() {
     console.log(`\nProcessing: ${item.title}`);
     const id = itemId(item);
 
+    // interview-pipeline.js publishes these in full
+    if (isBarksInterview(item)) {
+      console.log('  → Left for the interview script');
+      posted.add(id);
+      continue;
+    }
+
+    const sameSource = findPostBySource(item.link);
+    if (sameSource) {
+      console.log(`  → Already used this article: ${sameSource.file}`);
+      posted.add(id);
+      continue;
+    }
+
     // Get raw content and images — from feed first, then scrape if needed
     const feedHtml = item.content || item['content:encoded'] || '';
     let rawContent = feedHtml || item.contentSnippet || '';
@@ -1037,7 +817,7 @@ async function main() {
 
     // Validate all candidate images through the proxy (GET check, not HEAD)
     const validImages = [];
-    for (const url of imageUrls.slice(0, 6)) { // cap at 6 to avoid too many requests
+    for (const url of imageUrls.filter(u => !isBlockedImage(u)).slice(0, 6)) { // cap at 6 to avoid too many requests
       const ok = await isImageAccessible(url);
       if (ok) {
         validImages.push(url);
@@ -1047,8 +827,10 @@ async function main() {
       }
     }
 
-    let imageUrl = validImages[0] || null;
-    const extraImages = validImages.slice(1).map(proxiedImageUrl).filter(Boolean);
+    // The site rejects a post whose main image is already on another post
+    const usedImages = loadUsedImages();
+    let imageUrl = validImages.find(u => !usedImages.has(originalImageUrl(u))) || null;
+    const extraImages = validImages.filter(u => u !== imageUrl).map(u => proxiedImageUrl(u, 800));
 
     // Enrich with Claude
     let enriched;
@@ -1066,62 +848,30 @@ async function main() {
       continue;
     }
 
-    // Duplicate story check — same band + similar story already posted in last 48h?
-    if (isDuplicateStory(enriched.title, recentTitles)) {
-      console.log(`  → Duplicate story detected, skipping: "${enriched.title}"`);
-      posted.add(id);
+    // Same news as a recent post, from another source?
+    try {
+      const duplicate = await findDuplicateStory(anthropic, enriched);
+      if (duplicate) {
+        console.log(`  → Same story as ${duplicate.file}, skipping: "${enriched.title}"`);
+        posted.add(id);
+        continue;
+      }
+    } catch (err) {
+      console.warn(`  → Duplicate check failed, will retry next run: ${err.message}`);
       continue;
     }
 
-    // YouTube thumbnail — verified across quality levels, directly relevant to the post
-    if (!imageUrl && youtubeId) {
-      imageUrl = await fetchYoutubeThumbnail(youtubeId);
-    }
-
-    // vk.gy group photo — best source for VK band images; cached to band-images.json
+    // Nothing usable in the source article
     if (!imageUrl) {
-      const artist = extractArtistFromTitle(enriched.title);
-      if (artist) imageUrl = await fetchVkgyArtistImage(artist);
-    }
-
-    // Artist photo fallback — Last.fm → iTunes
-    if (!imageUrl) {
-      const artist = extractArtistFromTitle(enriched.title);
-      if (artist) {
-        console.log(`  → Trying Last.fm for "${artist}"...`);
-        imageUrl = await fetchArtistPhoto(artist);
-        if (imageUrl) {
-          console.log(`  → Last.fm photo found`);
-        } else {
-          console.log(`  → Last.fm miss, trying iTunes...`);
-          imageUrl = await fetchItunesArtistImage(artist);
-          if (imageUrl) console.log(`  → iTunes artist photo found`);
-        }
-      }
-    }
-
-    // vkdb.jp-only: if still no image, canonicalize name via MusicBrainz (prefers
-    // "visual kei" disambiguation) then retry Last.fm and iTunes with the clean name
-    if (!imageUrl && item.link.includes('vkdb.jp')) {
-      const rawArtist = extractArtistFromTitle(enriched.title);
-      if (rawArtist) {
-        console.log(`  → vkdb.jp item — trying MusicBrainz canonicalization for "${rawArtist}"...`);
-        const canonical = await canonicalizeVKArtistName(rawArtist);
-        if (canonical !== rawArtist) console.log(`  → Canonical name: "${canonical}"`);
-        imageUrl = await fetchArtistPhoto(canonical);
-        if (imageUrl) {
-          console.log(`  → Last.fm photo found with canonical name`);
-        } else {
-          imageUrl = await fetchItunesArtistImage(canonical);
-          if (imageUrl) console.log(`  → iTunes photo found with canonical name`);
-        }
-      }
-    }
-
-    // Final fallback — branded site placeholder, always guaranteed
-    if (!imageUrl) {
-      imageUrl = 'https://vkchronicle.com/assets/images/placeholder.jpg';
-      console.log(`  → Using site placeholder image`);
+      const found = await findPostImage({
+        artist: findArtist(enriched.title, enriched.labels),
+        release: enriched.title.match(/["“](.+?)["”]/)?.[1],
+        headline: enriched.title,
+        youtubeId,
+        used: usedImages,
+      });
+      imageUrl = found.url;
+      console.log(`  → Image from ${found.via}: ${imageUrl.slice(0, 80)}`);
     }
 
     // Check for related review to link internally
@@ -1140,7 +890,6 @@ async function main() {
       const postUrl = await publishToJekyll(enriched, item, imageUrl, relatedReview, bandProfile, youtubeId, relatedPostsForItem);
       posted.add(id);
       postedCount++;
-      recentTitles.push({ title: enriched.title, ts: Date.now() });
       saveRecentPost({ title: enriched.title, url: postUrl, published: new Date().toISOString(), labels: enriched.labels, image: imageUrl });
       // Save YouTube ID for monthly video roundup
       if (youtubeId) {
@@ -1161,7 +910,6 @@ async function main() {
 
   // Save updated history
   writeFileSync(POSTED_FILE, JSON.stringify([...posted], null, 2));
-  saveRecentTitles(recentTitles);
   console.log(`\nDone. Posted ${postedCount} new item(s).`);
 
   if (postedCount > 0) {

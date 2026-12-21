@@ -25,6 +25,7 @@ import { execSync } from 'child_process';
 import path from 'path';
 import { pushWithRebase } from './lib/jekyll.js';
 import { siteRepo } from './lib/paths.js';
+import { findPostBySource } from './lib/duplicates.js';
 
 const SITE_REPO    = siteRepo;
 const POSTS_DIR    = `${SITE_REPO}/_posts`;
@@ -478,6 +479,13 @@ async function main() {
     if (published >= BACKFILL_CAP) break;
 
     console.log(`\n[${published + 1}] ${item.source} — ${item.title.slice(0, 80)}`);
+
+    const sameSource = findPostBySource(item.url);
+    if (sameSource) {
+      console.log(`  → Already used this article: ${sameSource.file} — skipping`);
+      tracking[item.url] = { skipped: true, reason: 'already_on_site', date: new Date().toISOString() };
+      continue;
+    }
 
     // Fetch body if needed (scrape sources)
     if (item.needsFetch) {
