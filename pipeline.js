@@ -18,7 +18,7 @@ import * as cheerio from 'cheerio';
 import { fetchAndSavePopularAndBirthdays } from './fetch-popular.js';
 import { pushWithRebase, proxiedImageUrl } from './lib/jekyll.js';
 import { findPostImage, isBlockedImage, isImageAccessible, loadUsedImages, normalizeName, originalImageUrl } from './lib/images.js';
-import { findDuplicateStory, findPostBySource } from './lib/duplicates.js';
+import { findDuplicateStory, findPostBySource, isInterview } from './lib/duplicates.js';
 import { siteRepo } from './lib/paths.js';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
@@ -848,9 +848,9 @@ async function main() {
       continue;
     }
 
-    // Same news as a recent post, from another source?
+    // Same news as a recent post, from another source? Interviews are let through.
     try {
-      const duplicate = await findDuplicateStory(anthropic, enriched);
+      const duplicate = isInterview(item.title, enriched.title) ? null : await findDuplicateStory(anthropic, enriched);
       if (duplicate) {
         console.log(`  → Same story as ${duplicate.file}, skipping: "${enriched.title}"`);
         posted.add(id);
