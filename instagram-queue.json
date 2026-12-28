@@ -1,6 +1,6 @@
 {
   "since": "2026-12-28T13:57:26.909Z",
-  "offset": 195339719,
+  "offset": 195339721,
   "items": {
     "19e3a0d9b1dd": {
       "file": "2026-12-26-petit-brabancon-announce-5th-anniversary-tour-2027-album.md",
@@ -25,9 +25,14 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fnew-img.barks.jp%2Fwp-content%2Fuploads%2F2026%2F12%2F28154159%2Fm-56.jpg&w=1080&output=jpg&q=90",
       "caption": "NIGHTMARE Return With First Album in 5 Years: PILGRIM\n\nNIGHTMARE return with PILGRIM, their first album in five years and twelfth studio release, arriving March 17, 2027. The limited edition includes a bonus disc with five unreleased tracks, live footage, and behind-the-scenes content.\n\nFull story at vkchronicle.com, link in bio.\n\n#NIGHTMARE #PILGRIM #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2026-12-28T17:02:51.960Z",
-      "messageId": 523
+      "messageId": 523,
+      "decidedAt": "2026-12-28T17:18:54.849Z",
+      "attempts": 1,
+      "mediaId": "18084453539436080",
+      "permalink": "https://www.instagram.com/p/DhgBb2qnE7P/",
+      "postedAt": "2026-12-28T17:19:07.793Z"
     },
     "1cc6cfab053b": {
       "file": "2026-12-28-dezert-close-15th-anniversary-tour-with-yuletide-catharsis.md",
@@ -36,9 +41,14 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fnew-img.barks.jp%2Fwp-content%2Fuploads%2F2026%2F12%2F28181407%2FDEZERT_DSC1709.jpg&w=1080&output=jpg&q=90",
       "caption": "DEZERT Close 15th Anniversary Tour With Yuletide Catharsis\n\nDEZERT closed their 15th anniversary tour on December 25th at EX THEATER ROPPONGI with a performance centered on their album's title track 'Let's Keep Living.' The four-piece delivered technical heavy rock featuring Senshi's surgical vocals, Miyako's aggressive guitar work, and a rhythm section of controlled precision.\n\nFull story at vkchronicle.com, link in bio.\n\n#DEZERT #LetsKeepLiving #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2026-12-28T17:02:57.799Z",
-      "messageId": 524
+      "messageId": 524,
+      "decidedAt": "2026-12-28T17:18:55.263Z",
+      "attempts": 1,
+      "mediaId": "18022879028748616",
+      "permalink": "https://www.instagram.com/p/DhgBdYaDCoB/",
+      "postedAt": "2026-12-28T17:19:18.893Z"
     }
   }
 }
