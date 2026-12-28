@@ -40,6 +40,7 @@ on:
           - monthly-recap
           - monthly-video-roundup
           - auto-review-classic
+          - instagram-check
 
 permissions:
   contents: write
@@ -160,6 +161,12 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node auto-review-classic.js
+
+      - name: instagram-check.js
+        if: github.event.inputs.job == 'instagram-check'
+        env:
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+        run: node instagram-check.js
 
       # Every run above writes its dedup/state JSON files locally (posted.json,
       # recent-titles.json, etc.). Actions runners are thrown away after each
