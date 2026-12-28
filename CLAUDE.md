@@ -27,3 +27,9 @@ It runs on GitHub Actions (`.github/workflows/scheduled-jobs.yml`), not on this 
 - If you change the format of something the robot writes (front matter, `_data` files), check the `vkchronicle` templates that read it, and change both together.
 
 After pushing, check the next run: `gh run list -R tetsuakira-vk/vknewsblog -L 3`.
+
+## Instagram
+
+- `instagram-poster.js` sends each new news post (and at most 2 interviews a month) to Telegram with Post / Skip buttons. Nothing goes to @vkchronicle without a press. It runs after `pipeline.js` every hour and again at :20 and :40.
+- Its state is `instagram-queue.json`. Like the other state files, don't edit it by hand.
+- `node instagram-poster.js --dry --since <date>` shows what would be sent, and sends and posts nothing. `instagram-check.js` (manual job `instagram-check`) tests the token without posting.

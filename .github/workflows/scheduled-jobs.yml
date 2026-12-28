@@ -7,7 +7,8 @@ name: Scheduled jobs
 # matters.
 on:
   schedule:
-    - cron: '0 * * * *'    # pipeline.js — hourly
+    - cron: '0 * * * *'    # pipeline.js — hourly (then instagram-poster.js)
+    - cron: '20,40 * * * *' # instagram-poster.js — picks up Telegram approvals between hourly runs
     - cron: '1 23 * * *'   # fetch-popular.js — daily
     - cron: '0 7 * * 1'    # update-upcoming-widget.js — weekly Mon
     - cron: '0 8 * * 1'    # weekly-digest.js — weekly Mon
@@ -41,6 +42,7 @@ on:
           - monthly-video-roundup
           - auto-review-classic
           - instagram-check
+          - instagram-poster
 
 permissions:
   contents: write
@@ -93,6 +95,13 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
         run: node pipeline.js
+
+      - name: instagram-poster.js
+        if: ${{ !cancelled() && (github.event.schedule == '0 * * * *' || github.event.schedule == '20,40 * * * *' || github.event.inputs.job == 'instagram-poster') }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+        run: node instagram-poster.js
 
       - name: fetch-popular.js
         if: github.event.schedule == '1 23 * * *' || github.event.inputs.job == 'fetch-popular'
