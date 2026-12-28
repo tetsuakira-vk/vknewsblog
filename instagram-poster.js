@@ -15,6 +15,7 @@
  *   node instagram-poster.js         # normal run
  *   node instagram-poster.js --dry   # show what would be sent; sends and posts nothing
  *   node instagram-poster.js --dry --since 2026-12-27   # dry run over an earlier window
+ *   INSTAGRAM_SEND_POST=<_posts file name> node instagram-poster.js   # also send that one post, whatever its age
  *
  * Needs INSTAGRAM_ACCESS_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, ANTHROPIC_API_KEY.
  * State: instagram-queue.json (owned by this script).
@@ -290,11 +291,19 @@ async function main() {
   const interviewsThisMonth = () => Object.values(state.items)
     .filter(i => i.kind === 'interview' && (i.queuedAt || '').startsWith(month) && ['pending', 'approved', 'posted'].includes(i.status)).length;
 
-  const candidates = readdirSync(path.join(siteRepo, '_posts'))
+  let candidates = readdirSync(path.join(siteRepo, '_posts'))
     .filter(f => f.endsWith('.md') && f.slice(0, 10) >= since.toISOString().slice(0, 10))
     .map(readPost)
     .filter(p => p && p.date > since && (DRY || now - p.date < MAX_POST_AGE_HOURS * 3600e3) && !state.items[keyFor(p.file)])
     .sort((a, b) => a.date - b.date);
+  // A post picked by hand, for a test or a late send
+  const picked = process.env.INSTAGRAM_SEND_POST?.trim();
+  if (picked && existsSync(path.join(siteRepo, '_posts', picked)) && !state.items[keyFor(picked)]) {
+    const post = readPost(picked);
+    if (post) candidates.unshift(post);
+  } else if (picked) {
+    console.log(`  INSTAGRAM_SEND_POST: ${picked} not found, or already sent`);
+  }
 
   const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   let sent = 0;
