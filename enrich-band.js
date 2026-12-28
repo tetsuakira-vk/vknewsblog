@@ -87,11 +87,13 @@ const MUSIC_WORDS = /\b(band|musician|singer|vocalist|guitarist|bassist|drummer|
 
 async function fetchWikipedia(bandName) {
   // REST summary API handles case and redirects automatically.
-  // Try plain name first, then "(band)" disambiguation.
   const titleCase = bandName.charAt(0).toUpperCase() + bandName.slice(1).toLowerCase();
+  // Most specific first: a bare name often lands on something else with that
+  // name (Nightmare → the Fuseli painting, Petit Brabancon → the dog breed)
   const attempts = [
-    bandName.replace(/ /g, '_'),
+    bandName.replace(/ /g, '_') + '_(Japanese_band)',
     bandName.replace(/ /g, '_') + '_(band)',
+    bandName.replace(/ /g, '_'),
     bandName.replace(/ /g, '_') + '_(musician)',
     titleCase.replace(/ /g, '_') + '_(musician)',
     titleCase.replace(/ /g, '_') + '_(band)',
@@ -120,6 +122,8 @@ async function fetchWikipedia(bandName) {
       const thumb = rawThumb && !rawThumb.match(/\.gif[/?]|\.svg[/?]/i) ? rawThumb : null;
       // Skip same-name articles that aren't about a musical act (e.g. "Liz" the given name)
       if (text && !MUSIC_WORDS.test(text + ' ' + desc)) continue;
+      // The band is Japanese: an article that never says so is about someone else
+      if (text && !/japan/i.test(text + ' ' + desc)) continue;
       if (text && text.length > 80) return { text, thumbnail: thumb };
     } catch { continue; }
   }
