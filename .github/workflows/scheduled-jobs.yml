@@ -5,22 +5,26 @@ name: Scheduled jobs
 # drift by an hour for half the year across the DST change. Not worth
 # fixing precisely for content-publishing jobs; adjust manually if it ever
 # matters.
+# GitHub drops many scheduled runs (best-effort, worst at the top of the hour),
+# so times sit off :00, and cron-job.org also starts 'hourly' (news + Instagram)
+# and 'instagram-poster' runs through workflow_dispatch. The concurrency group
+# below queues overlapping runs, so a doubled trigger can't double-post.
 on:
   schedule:
-    - cron: '0 * * * *'    # pipeline.js — hourly (then instagram-poster.js)
-    - cron: '20,40 * * * *' # instagram-poster.js — picks up Telegram approvals between hourly runs
+    - cron: '13 * * * *'    # pipeline.js — hourly (then instagram-poster.js)
+    - cron: '33,53 * * * *' # instagram-poster.js — picks up Telegram approvals between hourly runs
     - cron: '1 23 * * *'   # fetch-popular.js — daily
-    - cron: '0 7 * * *'    # update-upcoming-widget.js — daily
-    - cron: '0 8 * * 1'    # weekly-digest.js — weekly Mon
-    - cron: '0 8 * * 3'    # interview-pipeline.js — weekly Wed
-    - cron: '0 5 * * 0'    # livefans-pipeline.js — weekly Sun
-    - cron: '0 8 * * 0'    # fetch-weekly-embeds.js — weekly Sun
+    - cron: '7 7 * * *'    # update-upcoming-widget.js — daily
+    - cron: '8 8 * * 1'    # weekly-digest.js — weekly Mon
+    - cron: '18 8 * * 3'    # interview-pipeline.js — weekly Wed
+    - cron: '5 5 * * 0'    # livefans-pipeline.js — weekly Sun
+    - cron: '8 8 * * 0'    # fetch-weekly-embeds.js — weekly Sun
     - cron: '30 8 * * 0'   # update-releases-page.js — weekly Sun
     - cron: '30 9 * * 0'   # update-tour-dates.js — weekly Sun
-    - cron: '0 10 * * 0'   # auto-review.js — weekly Sun
-    - cron: '0 8 1 * *'    # monthly-recap.js — monthly
-    - cron: '0 9 1 * *'    # monthly-video-roundup.js — monthly
-    - cron: '0 11 1 * *'   # auto-review-classic.js — monthly
+    - cron: '10 10 * * 0'   # auto-review.js — weekly Sun
+    - cron: '8 8 1 * *'    # monthly-recap.js — monthly
+    - cron: '9 9 1 * *'    # monthly-video-roundup.js — monthly
+    - cron: '11 11 1 * *'   # auto-review-classic.js — monthly
   workflow_dispatch:
     inputs:
       job:
@@ -28,6 +32,7 @@ on:
         required: true
         type: choice
         options:
+          - hourly
           - pipeline
           - fetch-popular
           - update-upcoming-widget
@@ -91,7 +96,7 @@ jobs:
           git clone "https://x-access-token:${PUSH_TOKEN}@github.com/tetsuakira-vk/vkchronicle.git" "${SITE_REPO_PATH}"
 
       - name: pipeline.js
-        if: github.event.schedule == '0 * * * *' || github.event.inputs.job == 'pipeline'
+        if: github.event.schedule == '13 * * * *' || github.event.inputs.job == 'pipeline' || github.event.inputs.job == 'hourly'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
@@ -101,7 +106,7 @@ jobs:
         run: node pipeline.js
 
       - name: instagram-poster.js
-        if: ${{ !cancelled() && (github.event.schedule == '0 * * * *' || github.event.schedule == '20,40 * * * *' || github.event.inputs.job == 'instagram-poster') }}
+        if: ${{ !cancelled() && (github.event.schedule == '13 * * * *' || github.event.schedule == '33,53 * * * *' || github.event.inputs.job == 'instagram-poster' || github.event.inputs.job == 'hourly') }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
@@ -118,27 +123,27 @@ jobs:
         run: node fetch-popular.js
 
       - name: update-upcoming-widget.js
-        if: github.event.schedule == '0 7 * * *' || github.event.inputs.job == 'update-upcoming-widget'
+        if: github.event.schedule == '7 7 * * *' || github.event.inputs.job == 'update-upcoming-widget'
         run: node update-upcoming-widget.js
 
       - name: weekly-digest.js
-        if: github.event.schedule == '0 8 * * 1' || github.event.inputs.job == 'weekly-digest'
+        if: github.event.schedule == '8 8 * * 1' || github.event.inputs.job == 'weekly-digest'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node weekly-digest.js
 
       - name: interview-pipeline.js
-        if: github.event.schedule == '0 8 * * 3' || github.event.inputs.job == 'interview-pipeline'
+        if: github.event.schedule == '18 8 * * 3' || github.event.inputs.job == 'interview-pipeline'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node interview-pipeline.js
 
       - name: livefans-pipeline.js
-        if: github.event.schedule == '0 5 * * 0' || github.event.inputs.job == 'livefans-pipeline'
+        if: github.event.schedule == '5 5 * * 0' || github.event.inputs.job == 'livefans-pipeline'
         run: node livefans-pipeline.js --days 7 --pages 2
 
       - name: fetch-weekly-embeds.js
-        if: github.event.schedule == '0 8 * * 0' || github.event.inputs.job == 'fetch-weekly-embeds'
+        if: github.event.schedule == '8 8 * * 0' || github.event.inputs.job == 'fetch-weekly-embeds'
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: node fetch-weekly-embeds.js
@@ -152,26 +157,26 @@ jobs:
         run: node update-tour-dates.js
 
       - name: auto-review.js
-        if: github.event.schedule == '0 10 * * 0' || github.event.inputs.job == 'auto-review'
+        if: github.event.schedule == '10 10 * * 0' || github.event.inputs.job == 'auto-review'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node auto-review.js
 
       - name: monthly-recap.js
-        if: github.event.schedule == '0 8 1 * *' || github.event.inputs.job == 'monthly-recap'
+        if: github.event.schedule == '8 8 1 * *' || github.event.inputs.job == 'monthly-recap'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node monthly-recap.js
 
       - name: monthly-video-roundup.js
-        if: github.event.schedule == '0 9 1 * *' || github.event.inputs.job == 'monthly-video-roundup'
+        if: github.event.schedule == '9 9 1 * *' || github.event.inputs.job == 'monthly-video-roundup'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: node monthly-video-roundup.js
 
       - name: auto-review-classic.js
-        if: github.event.schedule == '0 11 1 * *' || github.event.inputs.job == 'auto-review-classic'
+        if: github.event.schedule == '11 11 1 * *' || github.event.inputs.job == 'auto-review-classic'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node auto-review-classic.js
