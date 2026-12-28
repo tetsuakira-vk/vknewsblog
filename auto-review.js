@@ -115,6 +115,15 @@ async function fetchReleaseFormat(vkgyUrl) {
   } catch { return null; }
 }
 
+// CDJapan's format label ("CD Album", "CD Maxi") in the words formatLabel expects
+function cdjapanFormat(label) {
+  const l = label.toLowerCase();
+  if (/maxi|single/.test(l)) return 'single';
+  if (/mini/.test(l)) return 'mini-album';
+  if (/album/.test(l)) return 'album';
+  return null;
+}
+
 // Human-readable label for a format string
 function formatLabel(fmt) {
   if (!fmt) return 'Album Review';
@@ -266,7 +275,7 @@ async function main() {
 
   const [wikiBio, format] = await Promise.all([
     fetchWikiBio(pick.artist),
-    fetchReleaseFormat(pick.vkgy_url),
+    pick.format ? Promise.resolve(cdjapanFormat(pick.format)) : fetchReleaseFormat(pick.vkgy_url),
   ]);
   if (wikiBio) console.log(`  Wikipedia bio: ${wikiBio.length} chars`);
   console.log(`  Format: ${format || '(unknown — defaulting to album)'}`);
@@ -285,13 +294,13 @@ async function main() {
 
   const content = review.content
     + (review.rating ? `\n\n**Rating: ${review.rating}/10**` : '')
-    + (pick.vkgy_url ? `\n\n[View on vk.gy](${pick.vkgy_url})` : '');
+    + (pick.url ? `\n\n[View on CDJapan](${pick.url})` : pick.vkgy_url ? `\n\n[View on vk.gy](${pick.vkgy_url})` : '');
 
   const postUrl = publishToJekyll(
     review.title,
     review.labels,
     content,
-    { imageUrl, sourceUrl: pick.vkgy_url },
+    { imageUrl, sourceUrl: pick.url || pick.vkgy_url },
   );
 
   reviewed.push({

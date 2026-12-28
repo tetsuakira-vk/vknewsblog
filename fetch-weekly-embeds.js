@@ -1,7 +1,7 @@
 /**
  * fetch-weekly-embeds.js — YouTube MV search for this week's VK releases
  *
- * Scrapes vk.gy for releases in the past 7 days, searches YouTube for official
+ * Reads CDJapan's VK release calendar for the past 7 days, searches YouTube for official
  * MVs using a whitelisted channel boost, writes _data/this_week.json.
  *
  * Search strategy per release:
@@ -15,11 +15,10 @@
  */
 
 import 'dotenv/config';
-import * as cheerio from 'cheerio';
 import { updateJekyllData, SITE_REPO_PATH } from './lib/jekyll.js';
+import { fetchReleases } from './lib/cdjapan-releases.js';
 
 const YT_KEY      = process.env.YOUTUBE_API_KEY;
-const VKGY_BASE   = 'https://vk.gy';
 const YT_SEARCH   = 'https://www.googleapis.com/youtube/v3/search';
 const YT_CHANNELS = 'https://www.googleapis.com/youtube/v3/channels';
 const DAYS_BACK   = 7;
@@ -152,59 +151,14 @@ async function searchYouTube(artist, title) {
   return null;
 }
 
-// ─── vk.gy scraper (this week only) ──────────────────────────────────────────
+// ─── This week's releases ────────────────────────────────────────────────────
+// CDJapan's VK calendar; vk.gy began turning scripts away in Dec 2026.
+// Music only: the review job picks from this list.
 
 async function scrapeThisWeek() {
-  const now     = new Date();
-  const weekAgo = new Date(now.getTime() - DAYS_BACK * 86400000);
-  const pastStr = weekAgo.toISOString().slice(0, 10);
-  const nowStr  = now.toISOString().slice(0, 10);
-
-  const months = new Set();
-  const cursor = new Date(weekAgo);
-  while (cursor <= now) {
-    months.add(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`);
-    cursor.setDate(cursor.getDate() + 8);
-  }
-
-  const releases = [], seen = new Set();
-
-  for (const month of months) {
-    try {
-      const res = await fetch(`${VKGY_BASE}/releases/?month=${month}`, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' },
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!res.ok) continue;
-      const $ = cheerio.load(await res.text());
-
-      $('div.module--release').each((_, el) => {
-        const $c      = $(el);
-        const dateText = $c.find('.release-card__date').first().text().trim();
-        if (!dateText || dateText < pastStr || dateText > nowStr) return;
-
-        const href = $c.find('a.card__link').first().attr('href') || '';
-        const url  = href.startsWith('http') ? href : VKGY_BASE + href;
-        if (seen.has(url)) return;
-        seen.add(url);
-
-        const $a   = $c.find('a.release-card__artist');
-        const artist = $a.find('span.any--en').first().text().trim() || $a.text().trim();
-        const $t   = $c.find('a.release-card__title');
-        const title  = $t.find('span.any--en').first().text().trim() || $t.text().trim();
-        const imgSrc = $c.find('img.release-card__cover').first().attr('src') || '';
-        const image  = imgSrc ? (imgSrc.startsWith('http') ? imgSrc : VKGY_BASE + imgSrc) : null;
-
-        if (artist && title) releases.push({ artist, title, date: dateText, image, vkgy_url: url });
-      });
-    } catch (e) { console.warn(`  vk.gy error for ${month}: ${e.message}`); }
-    await delay(500);
-  }
-
-  const deduped = new Set();
-  return releases
-    .filter(r => { const k = `${r.artist}::${r.title}`; if (deduped.has(k)) return false; deduped.add(k); return true; })
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const from = new Date(Date.now() - DAYS_BACK * 86400000).toISOString().slice(0, 10);
+  const to   = new Date().toISOString().slice(0, 10);
+  return (await fetchReleases(from, to)).filter(r => /^CD|Vinyl|LP|Cassette/i.test(r.format));
 }
 
 // ─── Buy links ────────────────────────────────────────────────────────────────
@@ -227,12 +181,12 @@ async function main() {
   console.log('Resolving channel handles...');
   await resolveHandles();
 
-  console.log(`Scraping vk.gy for past ${DAYS_BACK} days...`);
+  console.log(`Reading the CDJapan release calendar for the past ${DAYS_BACK} days...`);
   const releases = await scrapeThisWeek();
   console.log(`  → ${releases.length} releases found`);
 
   if (!releases.length) {
-    console.log('Nothing found — check vk.gy selectors.');
+    console.log('Nothing found — check lib/cdjapan-releases.js.');
     return;
   }
 
@@ -247,7 +201,8 @@ async function main() {
       title:           r.title,
       date:            r.date,
       image:           r.image,
-      vkgy_url:        r.vkgy_url,
+      url:             r.url,
+      format:          r.format,
       youtube_id:      yt?.youtube_id || null,
       youtube_channel: yt?.youtube_channel || null,
       from_whitelist:  yt?.from_whitelist || false,

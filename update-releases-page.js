@@ -1,7 +1,7 @@
 /**
  * update-releases-page.js - Scrape VK releases and update the Jekyll releases page
  *
- * Primary source: vk.gy (has artwork for every release, VK-specific)
+ * Primary source: CDJapan's Visual Kei release calendar (vk.gy until Dec 2026)
  * Ranked section:  CDJapan (filtered to recent/upcoming only)
  *
  * Usage: node update-releases-page.js
@@ -13,9 +13,9 @@ import * as cheerio from 'cheerio';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { updateJekyllPage, SITE_REPO_PATH } from './lib/jekyll.js';
+import { fetchReleases, bandPhoto } from './lib/cdjapan-releases.js';
 
 const CDJAPAN_BASE = 'https://www.cdjapan.co.jp';
-const VKGY_BASE    = 'https://vk.gy';
 const WEEKS_BACK   = 4;
 const WEEKS_FORWARD = 8;
 
@@ -46,80 +46,15 @@ function formatDisplayDate(dateText) {
   } catch { return dateText; }
 }
 
-// ─── vk.gy scraper (primary source) ──────────────────────────────────────────
+// ─── Release calendar (primary source) ───────────────────────────────────────
+// CDJapan's VK calendar; vk.gy began turning scripts away in Dec 2026.
 
-async function scrapeVkgy() {
-  const now      = new Date();
-  const past     = new Date(now.getTime() - WEEKS_BACK    * 7 * 86400000);
-  const future   = new Date(now.getTime() + WEEKS_FORWARD * 7 * 86400000);
-  const pastStr  = past.toISOString().slice(0, 10);
-  const futureStr = future.toISOString().slice(0, 10);
-
-  // Collect unique months to query
-  const monthsSet = new Set();
-  const cursor = new Date(past);
-  while (cursor <= future) {
-    monthsSet.add(monthKey(cursor));
-    cursor.setMonth(cursor.getMonth() + 1);
-  }
-
-  const releases = [];
-  const seen     = new Set();
-
-  for (const month of monthsSet) {
-    const url = `${VKGY_BASE}/releases/?month=${month}`;
-    try {
-      const res = await fetch(url, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
-          'Accept': 'text/html,application/xhtml+xml',
-        },
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!res.ok) { console.warn(`  ! vk.gy ${res.status} for ${url}`); continue; }
-
-      const $ = cheerio.load(await res.text());
-
-      $('div.module--release').each((_, el) => {
-        const $card    = $(el);
-        const dateText = $card.find('.release-card__date').first().text().trim();
-        if (!dateText || dateText < pastStr || dateText > futureStr) return;
-
-        const detailHref = $card.find('a.card__link').first().attr('href') || '';
-        const detailUrl  = detailHref.startsWith('http') ? detailHref : VKGY_BASE + detailHref;
-        if (seen.has(detailUrl)) return;
-        seen.add(detailUrl);
-
-        const $artistEl = $card.find('a.release-card__artist');
-        const artist    = $artistEl.find('span.any--en').first().text().trim() || $artistEl.text().trim();
-
-        const $titleEl  = $card.find('a.release-card__title');
-        const title     = $titleEl.find('span.any--en').first().text().trim() || $titleEl.text().trim();
-
-        const imgSrc = $card.find('img.release-card__cover').first().attr('src') || '';
-        const image  = imgSrc.startsWith('http') ? imgSrc : imgSrc ? VKGY_BASE + imgSrc : null;
-
-        if (!artist || !title) return;
-        releases.push({ artist, title, dateText, image, url: detailUrl });
-      });
-
-    } catch (err) {
-      console.warn(`  ! Error fetching ${url}: ${err.message}`);
-    }
-
-    await new Promise(r => setTimeout(r, 500));
-  }
-
-  // Deduplicate by artist::title and sort by date
-  const finalSeen = new Set();
-  return releases
-    .filter(r => {
-      const key = `${r.artist}::${r.title}`;
-      if (finalSeen.has(key)) return false;
-      finalSeen.add(key);
-      return true;
-    })
-    .sort((a, b) => a.dateText.localeCompare(b.dateText));
+async function scrapeCalendar() {
+  const from = new Date(Date.now() - WEEKS_BACK * 7 * 86400000).toISOString().slice(0, 10);
+  const to   = new Date(Date.now() + WEEKS_FORWARD * 7 * 86400000).toISOString().slice(0, 10);
+  return (await fetchReleases(from, to))
+    .filter(r => /CD|DVD|Blu-ray|Vinyl|LP|Cassette/i.test(r.format))
+    .map(r => ({ artist: r.artist, title: r.title, dateText: r.date, image: r.image || bandPhoto(r.artist), url: r.url, format: r.format }));
 }
 
 // ─── CDJapan scraper (ranked section only) ────────────────────────────────────
@@ -169,7 +104,7 @@ function buyLinks(artist, title) {
   ].join(' ');
 }
 
-function vkgyCard(r, rank) {
+function releaseCard(r, rank) {
   const imgSrc  = r.image ? `https://images.weserv.nl/?url=${encodeURIComponent(r.image)}&w=200&output=jpg` : null;
   const coverHtml = imgSrc
     ? `<img class="release-cover" src="${imgSrc}" alt="${r.title.replace(/"/g, '&quot;')}" loading="lazy" />`
@@ -181,7 +116,7 @@ function vkgyCard(r, rank) {
   <div class="release-info">
     ${rankBadge}<div class="release-artist">${r.artist}</div>
     <h3 class="release-title"><a href="${r.url}" target="_blank" rel="noopener">${r.title}</a></h3>
-    <div class="release-meta">${displayDate}</div>
+    <div class="release-meta">${[r.format, displayDate].filter(Boolean).join(' · ')}</div>
     <div class="release-buy-row">${buyLinks(r.artist, r.title)}</div>
   </div>
 </article>`;
@@ -245,7 +180,7 @@ function thisWeekSection(releases) {
     ${cover}
     <div class="week-info">
       <div class="week-artist">${r.artist}</div>
-      <h3 class="week-title"><a href="${r.vkgy_url}" target="_blank" rel="noopener">${r.title}</a></h3>
+      <h3 class="week-title"><a href="${r.url || r.vkgy_url}" target="_blank" rel="noopener">${r.title}</a></h3>
       <div class="week-meta">${dateStr}</div>
     </div>
   </div>
@@ -254,7 +189,6 @@ function thisWeekSection(releases) {
     <a class="release-buy" href="${r.cdjapan}" target="_blank" rel="noopener">CDJapan</a>
     <a class="release-buy" href="${r.amazon}" target="_blank" rel="noopener">Amazon JP</a>
     <a class="release-buy" href="${r.yesasia}" target="_blank" rel="noopener">YesAsia</a>
-    <a class="release-buy" href="${r.vkgy_url}" target="_blank" rel="noopener">vk.gy</a>
   </div>
 </article>`;
   }).join('\n');
@@ -262,7 +196,7 @@ function thisWeekSection(releases) {
   return `<div class="week-grid">${cards}</div>`;
 }
 
-function buildPageContent(topRanked, vkgyReleases, scrapedAt) {
+function buildPageContent(topRanked, calendarReleases, scrapedAt) {
   const topSection = topRanked.length ? `
 <div class="releases-month-section">
   <div class="releases-date-heading">Trending on CDJapan</div>
@@ -271,12 +205,12 @@ function buildPageContent(topRanked, vkgyReleases, scrapedAt) {
   </div>
 </div>` : '';
 
-  const monthGroups = groupByMonth(vkgyReleases);
+  const monthGroups = groupByMonth(calendarReleases);
   const dateBlocks = monthGroups.map(({ label, items }) => `
 <div class="releases-month-section">
   <div class="releases-date-heading">${label}</div>
   <div class="releases-grid">
-    ${items.map(r => vkgyCard(r, null)).join('\n')}
+    ${items.map(r => releaseCard(r, null)).join('\n')}
   </div>
 </div>`).join('\n');
 
@@ -330,10 +264,10 @@ function buildPageContent(topRanked, vkgyReleases, scrapedAt) {
 </div>
 
 <div id="reltab-calendar">
-<p style="color:#bbb;font-size:0.9rem;margin-bottom:28px;">Visual Kei releases — ${WEEKS_BACK} weeks back through ${WEEKS_FORWARD} weeks ahead. Data from vk.gy.</p>
+<p style="color:#bbb;font-size:0.9rem;margin-bottom:28px;">Visual Kei releases — ${WEEKS_BACK} weeks back through ${WEEKS_FORWARD} weeks ahead. Data from CDJapan.</p>
 ${topSection}
 ${dateBlocks}
-<p style="font-size:0.8rem;color:#666;margin-top:24px;">Release data from <a href="https://vk.gy/releases/" target="_blank" rel="noopener">vk.gy</a>. Trending from <a href="https://www.cdjapan.co.jp/music/j-pop/visualkei/" target="_blank" rel="noopener">CDJapan</a>. Updated ${scrapedAt}.</p>
+<p style="font-size:0.8rem;color:#666;margin-top:24px;">Release data and trending from <a href="https://www.cdjapan.co.jp/music/j-pop/visualkei/" target="_blank" rel="noopener">CDJapan</a>. Updated ${scrapedAt}.</p>
 </div>
 
 <div id="reltab-this-week" style="display:none">
@@ -359,9 +293,9 @@ document.querySelectorAll('.release-tab').forEach(function(btn) {
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 async function main() {
-  console.log('Scraping vk.gy for releases...');
-  const vkgyReleases = await scrapeVkgy();
-  console.log(`  → ${vkgyReleases.length} releases from vk.gy`);
+  console.log('Reading the CDJapan release calendar...');
+  const calendarReleases = await scrapeCalendar();
+  console.log(`  → ${calendarReleases.length} releases`);
 
   console.log('Scraping CDJapan for trending...');
   const ranked = await scrapeReleasesSafe(`${CDJAPAN_BASE}/music/j-pop/visualkei/?s=rank`);
@@ -372,13 +306,13 @@ async function main() {
     .slice(0, 5);
   console.log(`  → ${topRanked.length} trending releases (filtered to window)`);
 
-  if (vkgyReleases.length === 0) {
-    console.log('No releases found from vk.gy — check selectors.');
+  if (calendarReleases.length === 0) {
+    console.log('No releases found on the calendar — check lib/cdjapan-releases.js.');
     return;
   }
 
   const scrapedAt = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
-  const content   = buildPageContent(topRanked, vkgyReleases, scrapedAt);
+  const content   = buildPageContent(topRanked, calendarReleases, scrapedAt);
 
   updateJekyllPage(
     'releases/index.html',

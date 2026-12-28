@@ -10,7 +10,7 @@ on:
     - cron: '0 * * * *'    # pipeline.js — hourly (then instagram-poster.js)
     - cron: '20,40 * * * *' # instagram-poster.js — picks up Telegram approvals between hourly runs
     - cron: '1 23 * * *'   # fetch-popular.js — daily
-    - cron: '0 7 * * 1'    # update-upcoming-widget.js — weekly Mon
+    - cron: '0 7 * * *'    # update-upcoming-widget.js — daily
     - cron: '0 8 * * 1'    # weekly-digest.js — weekly Mon
     - cron: '0 8 * * 3'    # interview-pipeline.js — weekly Wed
     - cron: '0 5 * * 0'    # livefans-pipeline.js — weekly Sun
@@ -118,7 +118,7 @@ jobs:
         run: node fetch-popular.js
 
       - name: update-upcoming-widget.js
-        if: github.event.schedule == '0 7 * * 1' || github.event.inputs.job == 'update-upcoming-widget'
+        if: github.event.schedule == '0 7 * * *' || github.event.inputs.job == 'update-upcoming-widget'
         run: node update-upcoming-widget.js
 
       - name: weekly-digest.js
