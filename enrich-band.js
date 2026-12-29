@@ -23,6 +23,7 @@
 
 import 'dotenv/config';
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'fs';
+import { pathToFileURL } from 'url';
 import Anthropic from '@anthropic-ai/sdk';
 import * as cheerio from 'cheerio';
 import { isRefusal } from './lib/refusal.js';
@@ -32,6 +33,10 @@ const BANDS_DIR     = `${siteRepo}/_bands`;
 const SLUG_MAP_FILE = 'band-slugs.json';
 const DELAY_MS      = 6000;
 const DRY           = process.argv.includes('--dry'); // print the bio, write nothing
+// A written bio is final: once a page has bio_sources it is never rewritten.
+// Changes since (a break-up, a hiatus) are added by band-status-check.js.
+// --rewrite overrides this for one page, on the owner's say-so only.
+const REWRITE       = process.argv.includes('--rewrite');
 const REPORT        = process.env.ENRICH_REPORT;      // dry run: also save old and new bios here (JSON)
 const report        = []; // polite delay between bands when running --all
 
@@ -126,15 +131,15 @@ async function jaWikiFetch(params) {
   return (await (await wikiFetch(url)).json());
 }
 
-async function fetchJaWikipedia(bandName, enTitle) {
+async function fetchJaWikipedia(bandName, enTitle, override = null) {
   try {
-    let title = null;
-    if (enTitle) {
+    let title = override;
+    if (!title && enTitle) {
       const res = await wikiFetch(`https://en.wikipedia.org/w/api.php?action=query&prop=langlinks&lllang=ja&redirects=1&format=json&titles=${encodeURIComponent(enTitle)}`);
       const page = Object.values((await res.json()).query?.pages || {})[0];
       title = page?.langlinks?.[0]?.['*'] || null;
     }
-    const nameKey = bandName.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    const key = nameKey(bandName);
     const candidates = title ? [title]
       : ((await jaWikiFetch({ action: 'query', list: 'search', srsearch: `${bandName} バンド`, srlimit: 5 })).query?.search || []).map(r => r.title);
     for (const t of candidates) {
@@ -142,29 +147,55 @@ async function fetchJaWikipedia(bandName, enTitle) {
       const page = Object.values(data.query?.pages || {})[0];
       const text = (page?.extract || '').split(/\n==\s*(脚注|出典|関連項目|外部リンク|参考文献)\s*==/)[0].trim();
       if (text.length < 200) continue;
-      const head = text.slice(0, 1500).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-      // Found by search: the article must name the band at the start and be about a band or musician
-      if (!title && (!head.includes(nameKey) || !/バンド|ヴィジュアル系|ミュージシャン|歌手|ボーカリスト/.test(text.slice(0, 1500)))) continue;
+      // Found by search: the article must be this band's own page: its title is
+      // the name, or its opening sentence names it (an article that only
+      // mentions the band further down is about someone else: DIMLIM matched
+      // DEVILOOF's page, Scapegoat a Bach piece)
+      // (the subject of that sentence, before 「（」 or 「は」, must be exactly the
+      // name: "Razor" is not "RAZOR SHARP")
+      const subject = text.slice(0, 120).split(/[（(]|は、|は日本/)[0];
+      const own = nameKey(page.title) === key || nameKey(subject) === key;
+      if (!title && (!own || !/バンド|ヴィジュアル系|ミュージシャン|歌手|ボーカリスト/.test(text.slice(0, 1500)))) continue;
       return { title: page.title, text: text.slice(0, 12000) };
     }
   } catch { /* optional source */ }
   return null;
 }
 
-async function fetchWikipedia(bandName) {
+// Compare names the way people write them: no case, accents, spacing or
+// punctuation, and no "(band)"-style qualifier (Kiryū (band) = Kiryu)
+const nameKey = s => String(s || '').replace(/\s*[(（][^)）]*[)）]\s*$/, '').normalize('NFKD')
+  .replace(/\p{M}/gu, '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+async function enSearchTitles(query) {
+  const res = await wikiFetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=5&format=json&srsearch=${encodeURIComponent(query)}`);
+  return ((await res.json()).query?.search || []).map(r => r.title);
+}
+
+// override: a title set by hand in the band page (wikipedia: "Kiryū (band)")
+async function fetchWikipedia(bandName, override = null) {
   // REST summary API handles case and redirects automatically.
   const titleCase = bandName.charAt(0).toUpperCase() + bandName.slice(1).toLowerCase();
   // Most specific first: a bare name often lands on something else with that
   // name (Nightmare → the Fuseli painting, Petit Brabancon → the dog breed)
-  const attempts = [
+  const attempts = override ? [override.replace(/ /g, '_')] : [
     bandName.replace(/ /g, '_') + '_(Japanese_band)',
     bandName.replace(/ /g, '_') + '_(band)',
     bandName.replace(/ /g, '_'),
     bandName.replace(/ /g, '_') + '_(musician)',
     titleCase.replace(/ /g, '_') + '_(musician)',
     titleCase.replace(/ /g, '_') + '_(band)',
+    titleCase.replace(/ /g, '_'),
   ];
-  for (const title of attempts) {
+  // Last, a search: only a title that is this name, give or take accents and
+  // a qualifier, counts (DIMLIM → Dimlim, Kiryu → Kiryū (band))
+  if (!override) {
+    try {
+      for (const t of await enSearchTitles(`${bandName} Japanese band`))
+        if (nameKey(t) === nameKey(bandName) && !attempts.includes(t.replace(/ /g, '_'))) attempts.push(t.replace(/ /g, '_'));
+    } catch { /* search is optional */ }
+  }
+  for (const title of [...new Set(attempts)]) {
     try {
       const res = await wikiFetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
       if (!res.ok) continue;
@@ -491,16 +522,20 @@ async function enrichBand(anthropic, file, slugMap) {
   const status     = getFmField(fm, 'status');
 
   console.log(`\n── ${bandName} ──`);
+  if (getFmField(fm, 'bio_sources') && !REWRITE) {
+    console.log('  Bio already written from sources: left as it is (locked)');
+    return { written: false, locked: true };
+  }
 
   // Fetch all sources in parallel
   const [wikipedia, lastfm, mbResult] = await Promise.all([
-    fetchWikipedia(bandName).then(r => { console.log(`  Wikipedia: ${r ? `${r.text.length} chars${r.thumbnail ? ', thumbnail' : ''}` : 'not found'}`); return r; }),
+    fetchWikipedia(bandName, getFmField(fm, 'wikipedia')).then(r => { console.log(`  Wikipedia: ${r ? `${r.text.length} chars${r.thumbnail ? ', thumbnail' : ''}` : 'not found'}`); return r; }),
     fetchLastfm(lastfmSlug, bandName).then(r => { console.log(`  Last.fm: ${r ? 'found' : 'not found'}`); return r; }),
     fetchMusicBrainzDiscography(bandName).then(r => { console.log(`  MusicBrainz: ${r.releases.length} releases${r.confident ? '' : ' (fallback)'}`); return r; }),
   ]);
 
   const { releases: discography, confident: mbConfident, members } = mbResult;
-  const jaWikipedia = await fetchJaWikipedia(bandName, wikipedia?.title);
+  const jaWikipedia = await fetchJaWikipedia(bandName, wikipedia?.title, getFmField(fm, 'ja_wikipedia'));
   console.log(`  Japanese Wikipedia: ${jaWikipedia ? `${jaWikipedia.text.length} chars (${jaWikipedia.title})` : 'not found'}`);
   const stories = ownStories(bandName, fileSlug);
   console.log(`  MusicBrainz members: ${members.length}; our stories: ${stories.length}`);
@@ -546,6 +581,7 @@ async function enrichBand(anthropic, file, slugMap) {
   }
 
   newFm = setFmField(newFm, 'bio_sources', sources.join(', '));
+  newFm = setFmField(newFm, 'bio_written', new Date().toLocaleDateString('en-CA'));
   report.push({ slug: fileSlug, name: bandName, sources, old: body.trim(), new: bio });
   if (DRY) { console.log(`\n${bio}\n`); return { written: true, dry: true }; }
   const result = reassemble(newFm, '\n' + bio + '\n');
@@ -559,7 +595,7 @@ async function enrichBand(anthropic, file, slugMap) {
 async function main() {
   const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const slugMap   = loadSlugMap();
-  const arg       = process.argv.slice(2).find(a => a !== '--dry');
+  const arg       = process.argv.slice(2).find(a => !a.startsWith('--') || a === '--all');
 
   if (!arg) {
     console.error('Usage: node enrich-band.js <slug>  OR  node enrich-band.js --all');
@@ -584,6 +620,9 @@ async function main() {
   }
 }
 
-main()
+export { fetchWikipedia, fetchJaWikipedia, ownStories, parseFrontMatter, getFmField, setFmField, reassemble };
+
+// Run only when started directly, not when band-status-check.js imports it
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main()
   .then(() => { if (DRY && REPORT) writeFileSync(REPORT, JSON.stringify(report, null, 1)); })
   .catch(err => { console.error('Fatal:', err.message); process.exit(1); });

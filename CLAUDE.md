@@ -14,6 +14,7 @@ It runs on GitHub Actions (`.github/workflows/scheduled-jobs.yml`), not on this 
 - **Running a script publishes to the live site.** Most scripts commit and push to `vkchronicle`. Ask the user before running one. To check code without publishing, use `node --check <file>`.
 - **Don't edit the state files by hand** (`posted*.json`, `recent-*.json`, `reviewed-albums.json` and similar). They stop duplicate posts, and the robot owns them. If one conflicts, keep GitHub's version.
 - **Never hardcode a folder path.** Import `siteRepo` from `lib/paths.js`.
+- **A band bio is written once and never rewritten.** `enrich-band.js` skips any page with `bio_sources:` (only `--rewrite`, on the user's say-so, overrides it). Afterwards only `band-status-check.js` (yearly, 3 Jan) touches it, and only to add a dated paragraph when a band breaks up, pauses or returns. Bios use only facts from their sources; a page with too little stays as it is. A page can pin its articles with `wikipedia:` and `ja_wikipedia:` front matter when the name lookup picks the wrong one.
 - **Check AI-written bios with `isRefusal` from `lib/refusal.js`** before saving them, so a refusal never reaches the site.
 - **Never put a vk.gy picture on a post.** It blocks our image proxy, so the picture dies later. Use `findPostImage` from `lib/images.js`.
 - **vk.gy turns away scripts** (Cloudflare check, since Dec 2026). Release lists come from CDJapan's calendar through `lib/cdjapan-releases.js`. Don't try to get past the check.

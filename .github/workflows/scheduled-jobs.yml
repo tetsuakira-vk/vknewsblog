@@ -25,6 +25,7 @@ on:
     - cron: '8 8 1 * *'    # monthly-recap.js — monthly
     - cron: '9 9 1 * *'    # monthly-video-roundup.js — monthly
     - cron: '11 11 1 * *'   # auto-review-classic.js — monthly
+    - cron: '27 6 3 1 *'    # band-status-check.js — yearly, 3 Jan
   workflow_dispatch:
     inputs:
       job:
@@ -46,6 +47,7 @@ on:
           - monthly-recap
           - monthly-video-roundup
           - auto-review-classic
+          - band-status-check
           - instagram-check
           - instagram-peek
           - instagram-poster
@@ -163,6 +165,12 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node auto-review.js
+
+      - name: band-status-check.js
+        if: github.event.schedule == '27 6 3 1 *' || github.event.inputs.job == 'band-status-check'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node band-status-check.js
 
       - name: monthly-recap.js
         if: github.event.schedule == '8 8 1 * *' || github.event.inputs.job == 'monthly-recap'

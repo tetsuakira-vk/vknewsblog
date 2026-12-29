@@ -453,6 +453,13 @@ async function main() {
     const data = cache[key] || {};
     const isNew = !existingSlugs.has(slug);
 
+    // Band pages are never written from here: this used to overwrite every
+    // page whole, with a bio guessed by the AI, and drop fields other scripts
+    // add (instagram, status, bio_sources). New pages come from add-bands.js,
+    // which writes only a sourced bio; a written bio is never rewritten.
+    if (!isNew) continue;
+    console.log(`  · Not on the site yet: ${band.displayName} (add it with add-bands.js)`);
+    continue;
     if (isNew && batchCount >= BATCH_LIMIT) continue;
 
     const recentPosts = findPostsForBand(band.displayName, allNewsPosts);
