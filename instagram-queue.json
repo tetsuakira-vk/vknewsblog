@@ -1,6 +1,6 @@
 {
   "since": "2026-12-28T13:57:26.909Z",
-  "offset": 195339721,
+  "offset": 195339730,
   "items": {
     "19e3a0d9b1dd": {
       "file": "2026-12-26-petit-brabancon-announce-5th-anniversary-tour-2027-album.md",
@@ -63,9 +63,14 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fnew-img.barks.jp%2Fwp-content%2Fuploads%2F2026%2F09%2F19164302%2FBUCK%25E2%2588%259ETICK-2026%25E3%2583%25A1%25E3%2582%25A4%25E3%2583%25B3%25E3%2582%25A2%25E3%2583%25BC%25E5%2586%2599-%25E5%25B0%258F.jpeg&w=1080&output=jpg&q=90",
       "caption": "BUCK∞TICK Announce New Single & Massive 40th Anniversary Plans for 2027\n\nBUCK∞TICK announced their first 2027 single 'to be or not to be or let it be' releasing March 24, featuring four tracks and bonus video content. The band is celebrating their 40th anniversary with a nationwide tour, new studio album, and special events throughout 2027.\n\nFull story at vkchronicle.com, link in bio.\n\n#BUCKTICK #tobeornottobeorlettitbe #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2026-12-29T12:50:29.907Z",
-      "messageId": 527
+      "messageId": 527,
+      "decidedAt": "2026-12-29T14:03:34.793Z",
+      "attempts": 1,
+      "mediaId": "18152174473502024",
+      "permalink": "https://www.instagram.com/p/DhiP4A_JPgS/",
+      "postedAt": "2026-12-29T14:03:45.937Z"
     },
     "938177e4e036": {
       "file": "2026-12-29-sim-announce-first-47-prefecture-tour-in-14-years-for-2027.md",
