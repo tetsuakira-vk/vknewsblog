@@ -11,7 +11,9 @@
  * the news bot (TELEGRAM_BOT_TOKEN) is used.
  *
  * Each run:
- *   1. reads the Approve / Skip button presses from Telegram
+ *   1. reads the approvals from Telegram: text replies (ok, skip, only, collab,
+ *      or "ok 41 42 skip 43" by number), and button presses made just before
+ *      the run (Telegram drops presses no bot answers within about 3 minutes)
  *   2. posts the approved stories to Instagram
  *   3. sends new eligible posts from the site's _posts to Telegram
  *
@@ -261,10 +263,11 @@ async function tg(method, payload, token = TG_TOKEN) {
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function approvalText(item, status = '') {
-  const head = status || `📸 <b>Instagram?</b> (${item.kind})`;
+  const head = (item.num ? `<b>#${item.num}</b> ` : '') + (status || `📸 <b>Instagram?</b> (${item.kind})`);
   const slides = (item.slides?.length || 1) > 1 ? `2 pictures: this one, then the ${esc(item.band)} photo below` : '1 picture';
   const tags = item.instagram ? `Tags @${esc(item.instagram)}` : 'No band tag (no Instagram on the band profile)';
-  const top = `${head}\n<a href="${item.url}">${esc(item.title)}</a>\n<i>${slides}. ${tags}.</i>\n\n`;
+  const how = status ? '' : `\nReply <b>ok</b>, <b>skip</b>${(item.slides?.length || 1) > 1 ? ', <b>only</b>' : ''}${item.instagram ? ', <b>collab</b>' : ''} to this message.`;
+  const top = `${head}\n<a href="${item.url}">${esc(item.title)}</a>\n<i>${slides}. ${tags}.</i>${how}\n\n`;
   const room = 1024 - top.replace(/<[^>]+>/g, '').length - 2;
   return top + (item.caption.length <= room ? esc(item.caption) : `${esc(item.caption.slice(0, room))}…`);
 }
@@ -279,7 +282,8 @@ function approvalButtons(item, key) {
   return rows;
 }
 
-async function sendApproval(item, key) {
+async function sendApproval(item, key, state) {
+  if (!item.num) item.num = state.nextNum = (state.nextNum || 0) + 1;
   const msg = await tg('sendPhoto', {
     chat_id: TG_CHAT, photo: item.slides?.[0] || item.igImage, parse_mode: 'HTML',
     caption: approvalText(item),
@@ -289,10 +293,11 @@ async function sendApproval(item, key) {
   item.bot = TG_BOT;
   if (item.slides?.length > 1) {
     try {
-      await tg('sendPhoto', {
-        chat_id: TG_CHAT, photo: item.slides[1], caption: `Picture 2: ${item.band}`,
+      const second = await tg('sendPhoto', {
+        chat_id: TG_CHAT, photo: item.slides[1], caption: `#${item.num} picture 2: ${item.band}`,
         reply_parameters: { message_id: msg.message_id },
       });
+      item.slideMessageId = second.message_id;
     } catch (err) { console.warn(`  → Couldn't show picture 2: ${err.message}`); }
   }
 }
@@ -322,7 +327,7 @@ async function moveToInstagramBot(state) {
         if (first) await addBandExtras(item, post, first);
       }
       const oldMessage = item.messageId;
-      await sendApproval(item, key);
+      await sendApproval(item, key, state);
       if (oldMessage && MAIN_TG_TOKEN) {
         await tg('editMessageReplyMarkup', { chat_id: TG_CHAT, message_id: oldMessage, reply_markup: { inline_keyboard: [] } }, MAIN_TG_TOKEN)
           .catch(() => {});
@@ -334,44 +339,115 @@ async function moveToInstagramBot(state) {
   }
 }
 
-// Button presses since the last run. Telegram keeps them for 24 hours.
-// Each bot counts its own updates, so the read position is kept per bot.
-async function readButtonPresses(state, bot = TG_BOT, token = TG_TOKEN) {
+// ─── Approvals ────────────────────────────────────────────────────────────────
+
+// Telegram drops a button press after about 3 minutes unless a bot answers it,
+// and the robot only runs every 20 minutes, so presses are a bonus. Text
+// replies wait for 24 hours, and are the main way to approve:
+//   a reply to one approval message:  ok · skip · only · collab
+//   one message for several:          ok 41 42 skip 43 · ok all · ok all except 44
+const ACTION_WORDS = {
+  ok: 'p', post: 'p', yes: 'p', y: 'p', approve: 'p', '✅': 'p', '👍': 'p',
+  skip: 's', no: 's', n: 's', '✖️': 's', '❌': 's',
+  only: 'o', single: 'o', collab: 'c',
+};
+
+function decide(item, action) {
+  if (!item || item.status !== 'pending') return null;
+  if (action === 'c' && !item.instagram) action = 'p';
+  if (action === 's') {
+    item.status = 'skipped';
+  } else {
+    item.status = 'approved';
+    item.storyPictureOnly = action === 'o';
+    item.collab = action === 'c';
+  }
+  item.decidedAt = new Date().toISOString();
+  console.log(`  ${item.status}${action === 'o' ? ' (story picture only)' : action === 'c' ? ' (with invite)' : ''}: ${item.title}`);
+  return action;
+}
+
+const statusFor = (item, action) => action === 's' ? '✖️ <b>Skipped</b>'
+  : `⏳ <b>Approved${action === 'o' ? ' (story picture only)' : action === 'c' ? ` (inviting @${esc(item.instagram)})` : ''}</b>: posting to Instagram…`;
+
+// Reads one text message; returns [{ item, action }] or null when it can't tell
+function parseReply(text, replyTo, items, bot) {
+  const pending = items.filter(i => i.status === 'pending' && (i.bot || 'main') === bot);
+  const words = text.toLowerCase().replace(/[,.;:!]+/g, ' ').split(/\s+/).filter(Boolean);
+  const replied = replyTo && pending.find(i => i.messageId === replyTo || i.slideMessageId === replyTo);
+  if (replied) {
+    const action = ACTION_WORDS[words[0]];
+    return action ? [{ item: replied, action }] : null;
+  }
+  // A bare "ok" when only one approval is waiting means that one
+  if (words.length === 1 && ACTION_WORDS[words[0]] && pending.length === 1) return [{ item: pending[0], action: ACTION_WORDS[words[0]] }];
+  const byNum = new Map(pending.filter(i => i.num).map(i => [i.num, i]));
+  const picks = new Map();
+  let action = null, all = null, except = false;
+  const excluded = new Set();
+  for (const w of words) {
+    if (ACTION_WORDS[w]) { action = ACTION_WORDS[w]; except = false; continue; }
+    if (w === 'all') { if (!action) return null; all = action; continue; }
+    if (w === 'except' || w === 'but') { except = true; continue; }
+    const m = w.match(/^#?(\d{1,4})$/);
+    if (!m) return null;
+    const num = Number(m[1]);
+    if (!byNum.has(num)) return null;
+    if (except) excluded.add(num);
+    else if (action) picks.set(num, action);
+    else return null;
+  }
+  if (all) for (const i of pending) if (i.num && !picks.has(i.num) && !excluded.has(i.num)) picks.set(i.num, all);
+  return picks.size ? [...picks].map(([num, a]) => ({ item: byNum.get(num), action: a })) : null;
+}
+
+const LABEL = { p: 'Posting', o: 'Posting (story picture only)', c: 'Posting with invite', s: 'Skipped' };
+
+async function readApprovals(state, bot = TG_BOT, token = TG_TOKEN) {
   state.offsets ||= { main: state.offset || 0 };
   delete state.offset;
-  // What Telegram holds for this bot; reading it doesn't use up any presses
   try {
     const [me, hook] = await Promise.all([tg('getMe', {}, token), tg('getWebhookInfo', {}, token)]);
     console.log(`  Telegram @${me.username}: ${hook.pending_update_count} waiting${hook.url ? ', webhook set (presses go there, not here)' : ''}`);
   } catch (err) { console.warn(`  → Telegram check failed: ${err.message}`); }
-  const updates = await tg('getUpdates', { offset: state.offsets[bot] || 0, timeout: 0, allowed_updates: ['callback_query'] }, token);
-  if (updates.length) console.log(`  ${updates.length} update(s) read from @${bot === 'main' ? 'news bot' : 'Instagram bot'}`);
+  const updates = await tg('getUpdates', { offset: state.offsets[bot] || 0, timeout: 0, allowed_updates: ['callback_query', 'message'] }, token);
+  if (updates.length) console.log(`  ${updates.length} update(s) read from the ${bot === 'main' ? 'news' : 'Instagram'} bot`);
+  const items = Object.values(state.items);
   for (const u of updates) {
     state.offsets[bot] = u.update_id + 1;
+
+    // A button press (only arrives if it was made just before this run)
     const cb = u.callback_query;
-    if (!cb?.data?.startsWith('ig:')) continue;
-    // Only presses in our own chat count
-    if (String(cb.message?.chat?.id) !== String(TG_CHAT)) continue;
-    const [, action, key] = cb.data.split(':');
-    const item = state.items[key];
-    let reply = 'Already handled';
-    if (item && item.status === 'pending' && (item.bot || 'main') === bot) {
-      if (['p', 'o', 'c'].includes(action)) {
-        item.status = 'approved';
-        item.storyPictureOnly = action === 'o';
-        item.collab = action === 'c';
-        const how = action === 'o' ? ' (story picture only)' : action === 'c' ? ` (inviting @${item.instagram})` : '';
-        reply = 'Approved: posting shortly';
-        await setStatus(item, `⏳ <b>Approved${how}</b>: posting to Instagram…`);
-      } else if (action === 's') {
-        item.status = 'skipped';
-        reply = 'Skipped';
-        await setStatus(item, '✖️ <b>Skipped</b>');
-      }
-      item.decidedAt = new Date().toISOString();
-      console.log(`  ${item.status}: ${item.title}`);
+    if (cb?.data?.startsWith('ig:')) {
+      if (String(cb.message?.chat?.id) !== String(TG_CHAT)) continue;
+      const [, action, key] = cb.data.split(':');
+      const item = state.items[key];
+      const done = (item?.bot || 'main') === bot ? decide(item, action) : null;
+      if (done) await setStatus(item, statusFor(item, done));
+      try { await tg('answerCallbackQuery', { callback_query_id: cb.id, text: done ? LABEL[done] : 'Already handled' }, token); } catch { /* too old to answer */ }
+      continue;
     }
-    try { await tg('answerCallbackQuery', { callback_query_id: cb.id, text: reply }, token); } catch { /* the press may be too old to answer */ }
+
+    // A text reply
+    const msg = u.message;
+    if (!msg?.text || String(msg.chat?.id) !== String(TG_CHAT) || msg.text.startsWith('/')) continue;
+    const picks = parseReply(msg.text.trim(), msg.reply_to_message?.message_id, items, bot);
+    const pendingNums = items.filter(i => i.status === 'pending' && (i.bot || 'main') === bot && i.num).map(i => `#${i.num}`);
+    let answer;
+    if (!picks) {
+      answer = `I couldn't work that out, so nothing changed.\nReply to an approval with ok, skip, only or collab, or send for example: ok ${pendingNums.slice(0, 2).join(' ').replace(/#/g, '') || '41 42'} skip ${pendingNums[2]?.slice(1) || '43'}` +
+        (pendingNums.length ? `\nWaiting: ${pendingNums.join(' ')}` : '\nNothing is waiting for approval.');
+    } else {
+      const lines = [];
+      for (const { item, action } of picks) {
+        const done = decide(item, action);
+        if (done) { await setStatus(item, statusFor(item, done)); lines.push(`${LABEL[done]}: #${item.num} ${item.title}`); }
+      }
+      const left = items.filter(i => i.status === 'pending' && (i.bot || 'main') === bot && i.num).map(i => `#${i.num}`);
+      answer = (lines.join('\n') || 'Those were already handled.') + (left.length ? `\nStill waiting: ${left.join(' ')}` : '');
+    }
+    try { await tg('sendMessage', { chat_id: TG_CHAT, text: answer, reply_parameters: { message_id: msg.message_id } }, token); }
+    catch (err) { console.warn(`  → Couldn't answer the reply: ${err.message}`); }
   }
 }
 
@@ -477,10 +553,19 @@ async function main() {
   if (!DRY) {
     const waitingOnNewsBot = Object.values(state.items).some(i => i.status === 'pending' && (i.bot || 'main') === 'main');
     if (TG_BOT === 'instagram' && MAIN_TG_TOKEN && waitingOnNewsBot) {
-      await readButtonPresses(state, 'main', MAIN_TG_TOKEN).catch(err => console.warn(`  → News bot: ${err.message}`));
+      await readApprovals(state, 'main', MAIN_TG_TOKEN).catch(err => console.warn(`  → News bot: ${err.message}`));
       await moveToInstagramBot(state);
     }
-    await readButtonPresses(state);
+    await readApprovals(state);
+    // Approvals sent before numbering get a number, so replies can name them
+    for (const [key, item] of Object.entries(state.items)) {
+      if (item.status !== 'pending' || item.num || (item.bot || 'main') !== TG_BOT || !item.messageId) continue;
+      item.num = state.nextNum = (state.nextNum || 0) + 1;
+      await tg('editMessageCaption', {
+        chat_id: TG_CHAT, message_id: item.messageId, caption: approvalText(item), parse_mode: 'HTML',
+        reply_markup: { inline_keyboard: approvalButtons(item, key) },
+      }).catch(err => console.warn(`  → Couldn't number ${item.title}: ${err.message}`));
+    }
   }
 
   // 2. Post the approved ones
@@ -561,7 +646,7 @@ async function main() {
       continue;
     }
     try {
-      await sendApproval(item, key);
+      await sendApproval(item, key, state);
       state.items[key] = item;
       sent++;
       console.log(`  Sent for approval: ${post.title}`);
