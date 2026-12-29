@@ -21,6 +21,7 @@
  * Usage:
  *   node instagram-poster.js         # normal run
  *   node instagram-poster.js --dry   # show what would be sent; sends and posts nothing
+ *   node instagram-poster.js --peek  # how many button presses Telegram is holding; reads none
  *   node instagram-poster.js --dry --since 2026-12-27   # dry run over an earlier window
  *   INSTAGRAM_SEND_POST=<_posts file name> node instagram-poster.js   # also send that one post, whatever its age
  *
@@ -452,6 +453,12 @@ async function postToInstagram(item) {
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 async function main() {
+  // --peek: how many presses Telegram is holding, without reading them
+  if (process.argv.includes('--peek')) {
+    const [me, hook] = await Promise.all([tg('getMe', {}), tg('getWebhookInfo', {})]);
+    console.log(`Telegram @${me.username}: ${hook.pending_update_count} waiting${hook.url ? ', webhook set' : ''}${hook.last_error_message ? `, last error: ${hook.last_error_message}` : ''}`);
+    return;
+  }
   if (!DRY && (!TG_TOKEN || !TG_CHAT || !IG_TOKEN)) {
     console.log('Instagram or Telegram not configured, nothing to do.');
     return;

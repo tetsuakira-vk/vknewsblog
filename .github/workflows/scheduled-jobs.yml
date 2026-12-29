@@ -47,6 +47,7 @@ on:
           - monthly-video-roundup
           - auto-review-classic
           - instagram-check
+          - instagram-peek
           - instagram-poster
       post:
         description: 'instagram-poster only: a _posts file name to send to Telegram now'
@@ -181,6 +182,12 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node auto-review-classic.js
+
+      - name: instagram-peek
+        if: github.event.inputs.job == 'instagram-peek'
+        env:
+          INSTAGRAM_TELEGRAM_BOT_TOKEN: ${{ secrets.INSTAGRAM_TELEGRAM_BOT_TOKEN }}
+        run: node instagram-poster.js --peek
 
       - name: instagram-check.js
         if: github.event.inputs.job == 'instagram-check'
