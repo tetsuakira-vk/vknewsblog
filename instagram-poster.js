@@ -338,7 +338,13 @@ async function moveToInstagramBot(state) {
 async function readButtonPresses(state, bot = TG_BOT, token = TG_TOKEN) {
   state.offsets ||= { main: state.offset || 0 };
   delete state.offset;
+  // What Telegram holds for this bot; reading it doesn't use up any presses
+  try {
+    const [me, hook] = await Promise.all([tg('getMe', {}, token), tg('getWebhookInfo', {}, token)]);
+    console.log(`  Telegram @${me.username}: ${hook.pending_update_count} waiting${hook.url ? ', webhook set (presses go there, not here)' : ''}`);
+  } catch (err) { console.warn(`  → Telegram check failed: ${err.message}`); }
   const updates = await tg('getUpdates', { offset: state.offsets[bot] || 0, timeout: 0, allowed_updates: ['callback_query'] }, token);
+  if (updates.length) console.log(`  ${updates.length} update(s) read from @${bot === 'main' ? 'news bot' : 'Instagram bot'}`);
   for (const u of updates) {
     state.offsets[bot] = u.update_id + 1;
     const cb = u.callback_query;
