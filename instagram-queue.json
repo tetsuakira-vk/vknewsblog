@@ -1,6 +1,5 @@
 {
   "since": "2026-12-28T13:57:26.909Z",
-  "offset": 195339730,
   "items": {
     "19e3a0d9b1dd": {
       "file": "2026-12-26-petit-brabancon-announce-5th-anniversary-tour-2027-album.md",
@@ -105,5 +104,8 @@
       "queuedAt": "2026-12-29T13:48:37.654Z",
       "messageId": 531
     }
+  },
+  "offsets": {
+    "main": 195339730
   }
 }
