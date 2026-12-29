@@ -8,12 +8,17 @@
  *   - MusicBrainz — full discography (albums + EPs) via free API
  *
  * Writes to _bands/{slug}.md:
- *   - File body → Claude-synthesised 350-450 word editorial bio
+ *   - File body → bio written by Claude from the sources only
  *   - Front matter: formed, origin, discography[]
  *
  * Usage:
  *   node enrich-band.js dir-en-grey        # single band
  *   node enrich-band.js --all              # all bands (with delay)
+ *   node enrich-band.js dir-en-grey --dry  # print the new bio, write nothing
+ *
+ * The bio uses only facts from the sources, and its length follows how much
+ * they say. When no source clearly describes the act, the bio is left alone,
+ * and nothing is made up. A written bio records its sources in bio_sources.
  */
 
 import 'dotenv/config';
@@ -25,7 +30,8 @@ import { siteRepo } from './lib/paths.js';
 
 const BANDS_DIR     = `${siteRepo}/_bands`;
 const SLUG_MAP_FILE = 'band-slugs.json';
-const DELAY_MS      = 2000; // polite delay between bands when running --all
+const DELAY_MS      = 2000;
+const DRY           = process.argv.includes('--dry'); // print the bio, write nothing // polite delay between bands when running --all
 
 const HEADERS_BROWSER = {
   'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -85,6 +91,31 @@ function reassemble(fm, body) {
 
 const MUSIC_WORDS = /\b(band|musician|singer|vocalist|guitarist|bassist|drummer|rock|metal|visual kei|album|single|record label)\b/i;
 
+// Wikipedia answers 429 when busy: wait and ask again rather than treat the
+// band as having no article
+async function wikiFetch(url) {
+  for (let i = 0; i < 4; i++) {
+    const res = await fetch(url, { headers: HEADERS_MB, signal: AbortSignal.timeout(10000) });
+    if (res.status !== 429) return res;
+    await new Promise(r => setTimeout(r, 5000 * (i + 1)));
+  }
+  throw new Error('Wikipedia rate limit');
+}
+
+// The whole article as plain text (the summary is often only 2 or 3 sentences)
+async function fetchWikipediaArticle(title) {
+  try {
+    const url = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&titles=${encodeURIComponent(title)}`;
+    const res = await wikiFetch(url);
+    if (!res.ok) return null;
+    const page = Object.values((await res.json()).query?.pages || {})[0];
+    const text = (page?.extract || '')
+      .split(/\n==\s*(See also|References|External links|Notes|Further reading)\s*==/)[0]
+      .replace(/\n{3,}/g, '\n\n').trim();
+    return text.length > 200 ? text.slice(0, 12000) : null;
+  } catch { return null; }
+}
+
 async function fetchWikipedia(bandName) {
   // REST summary API handles case and redirects automatically.
   const titleCase = bandName.charAt(0).toUpperCase() + bandName.slice(1).toLowerCase();
@@ -100,10 +131,7 @@ async function fetchWikipedia(bandName) {
   ];
   for (const title of attempts) {
     try {
-      const res = await fetch(
-        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
-        { headers: HEADERS_MB, signal: AbortSignal.timeout(10000) }
-      );
+      const res = await wikiFetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
       if (!res.ok) continue;
       const data = await res.json();
       // Skip disambiguation pages
@@ -124,7 +152,7 @@ async function fetchWikipedia(bandName) {
       if (text && !MUSIC_WORDS.test(text + ' ' + desc)) continue;
       // The band is Japanese: an article that never says so is about someone else
       if (text && !/japan/i.test(text + ' ' + desc)) continue;
-      if (text && text.length > 80) return { text, thumbnail: thumb };
+      if (text && text.length > 80) return { text: (await fetchWikipediaArticle(data.title)) || text, thumbnail: thumb };
     } catch { continue; }
   }
   return null;
@@ -314,38 +342,43 @@ async function fetchMusicBrainzDiscography(bandName) {
 
 // ─── Claude bio synthesis ─────────────────────────────────────────────────────
 
-async function synthesiseBio(anthropic, bandName, { wikipedia, lastfm, discography, existingTags, status }) {
+const words = t => (t || '').split(/\s+/).filter(Boolean).length;
+
+// Bio from the sources only. Returns null when the sources don't clearly
+// describe this act, or say too little to write anything.
+async function synthesiseBio(anthropic, bandName, { wikipedia, lastfm, discography, status }) {
   const albumList = discography
     .filter(d => d.type === 'album')
     .map(d => `${d.year}: ${d.title}`)
     .join(', ');
+  const sourceWords = words(wikipedia?.text) + words(lastfm?.bio);
+  const target = Math.max(80, Math.min(400, Math.round(sourceWords * 0.5)));
 
-  const prompt = `You are writing the band profile page for ${bandName} on VKChronicle.com, an English-language Visual Kei resource for Western fans.
+  const prompt = `Write the profile bio for the Japanese visual kei act "${bandName}" on VKChronicle.com, an English-language site for fans.
 
-Write a 350–450 word editorial bio. Requirements:
-- Open with something SPECIFIC to this band (their sound, a defining moment, what makes them distinct) — NOT a generic "they emerged from the VK scene" opener
-- Name the members and their roles early if known
-- Mention formation year and city/region
-- Describe the musical evolution across their career with reference to specific albums
-- Include their cultural significance within VK and Japanese rock broadly
-- Close with their current status and why they still matter
-- Tone: authoritative but enthusiastic, written for fans who may be discovering them
+Rules:
+- Use ONLY facts stated in the source material below. Do not add members, dates, places, releases, achievements or descriptions of their sound that the sources don't state. Leave out anything the sources don't say.
+- If the sources are not clearly about this Japanese act, or say almost nothing about it, reply with exactly: INSUFFICIENT
+- Length: about ${target} words, and shorter if the sources say less. Never pad with general statements about visual kei.
+- Plain paragraphs. No headers, markdown, source attributions or sign-off lines.
+- Tone: clear and informative, written for fans who may be discovering them.
 
-Do NOT include: headers, markdown formatting, source attributions, or filler phrases like "In conclusion" or "Overall".
-Output the bio text ONLY — no title, no labels, just the paragraphs.
+Output the bio text ONLY.
 
-Source material (use freely, rewrite in your own editorial voice):
+Source material:
 
-${wikipedia?.text ? `WIKIPEDIA:\n${wikipedia.text}\n\n` : ''}${lastfm?.raw ? `LAST.FM INFO:\n${lastfm.raw}\n\n` : ''}${albumList ? `DISCOGRAPHY (albums):\n${albumList}\n\n` : ''}GENRE TAGS: ${existingTags?.join(', ') || 'visual kei'}
-STATUS: ${status || 'unknown'}`;
+${wikipedia?.text ? `WIKIPEDIA:\n${wikipedia.text}\n\n` : ''}${lastfm?.bio ? `LAST.FM BIO:\n${lastfm.bio.slice(0, 4000)}\n\n` : ''}${albumList ? `DISCOGRAPHY (albums, from MusicBrainz):\n${albumList}\n\n` : ''}STATUS: ${status || 'unknown'}`;
 
   const message = await anthropic.messages.create({
-    model: 'claude-haiku-4-5-20251001',
-    max_tokens: 700,
+    model: 'claude-sonnet-5-5',
+    max_tokens: 4000,
     messages: [{ role: 'user', content: prompt }],
   });
 
-  return message.content[0].text.trim();
+  const text = (message.content.find(b => b.type === 'text')?.text || '').trim();
+  if (!text) console.log(`  Claude returned no text (${message.stop_reason})`);
+  if (/^INSUFFICIENT\b/.test(text) || words(text) < 40) return null;
+  return text;
 }
 
 // ─── Discography YAML ─────────────────────────────────────────────────────────
@@ -384,7 +417,10 @@ async function enrichBand(anthropic, file, slugMap) {
   ]);
 
   const { releases: discography, confident: mbConfident } = mbResult;
-  const hasSource = wikipedia?.text || lastfm?.raw;
+  // Last.fm's bio counts only on a page that looks like this Japanese act
+  if (lastfm && !pageMatchesVkBand(lastfm.location, lastfm.bio)) lastfm.bio = null;
+  const hasSource = words(wikipedia?.text) + words(lastfm?.bio) >= 60;
+  const sources = [wikipedia?.text && 'wikipedia', lastfm?.bio && 'lastfm'].filter(Boolean);
 
   // Update front matter
   let newFm = fm;
@@ -403,24 +439,27 @@ async function enrichBand(anthropic, file, slugMap) {
   if (!hasSource) {
     // No bio sources — keep existing body, just update front matter
     const result = reassemble(newFm, body);
-    writeFileSync(filePath, result, 'utf8');
+    if (!DRY) writeFileSync(filePath, result, 'utf8');
     console.log(`  ⚠ No sources found — front matter updated, existing bio kept (${discography.length} discography entries)`);
-    return;
+    return { written: false };
   }
 
   // Synthesise bio with Claude
   console.log(`  Claude: synthesising bio...`);
-  const bio = await synthesiseBio(anthropic, bandName, { wikipedia, lastfm, discography, existingTags: tags, status });
+  const bio = await synthesiseBio(anthropic, bandName, { wikipedia, lastfm, discography, status });
 
-  if (isRefusal(bio)) {
-    writeFileSync(filePath, reassemble(newFm, body), 'utf8');
-    console.log(`  ⚠ Claude declined to write a bio — existing bio kept. Reply was: ${bio.slice(0, 120)}...`);
-    return;
+  if (!bio || isRefusal(bio)) {
+    if (!DRY) writeFileSync(filePath, reassemble(newFm, body), 'utf8');
+    console.log(`  ⚠ The sources don't say enough about this act — existing bio kept`);
+    return { written: false };
   }
 
+  newFm = setFmField(newFm, 'bio_sources', sources.join(', '));
+  if (DRY) { console.log(`\n${bio}\n`); return { written: true, dry: true }; }
   const result = reassemble(newFm, '\n' + bio + '\n');
   writeFileSync(filePath, result, 'utf8');
-  console.log(`  ✓ Written (${bio.length} char bio, ${discography.length} discography entries)`);
+  console.log(`  ✓ Written (${words(bio)} word bio from ${sources.join(' + ')}, ${discography.length} discography entries)`);
+  return { written: true };
 }
 
 // ─── Entry point ─────────────────────────────────────────────────────────────
@@ -428,7 +467,7 @@ async function enrichBand(anthropic, file, slugMap) {
 async function main() {
   const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const slugMap   = loadSlugMap();
-  const arg       = process.argv[2];
+  const arg       = process.argv.slice(2).find(a => a !== '--dry');
 
   if (!arg) {
     console.error('Usage: node enrich-band.js <slug>  OR  node enrich-band.js --all');
@@ -436,6 +475,7 @@ async function main() {
   }
 
   if (arg === '--all') {
+
     const files = readdirSync(BANDS_DIR).filter(f => f.endsWith('.md')).sort();
     for (const file of files) {
       await enrichBand(anthropic, file, slugMap);

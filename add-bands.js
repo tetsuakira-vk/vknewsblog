@@ -6,6 +6,9 @@
  *   --source vkdb    (default) vkdb.jp popularity-ordered list
  *   --source lastfm  Last.fm top visual-kei tag artists (English-named, has photo)
  *
+ * Bios come only from enrich-band.js, which uses checked sources. A band no
+ * source describes is skipped; nothing is made up.
+ *
  * Usage:
  *   node add-bands.js                       # vkdb, up to 100
  *   node add-bands.js --limit 10            # vkdb, 10 bands
@@ -13,12 +16,10 @@
  */
 
 import 'dotenv/config';
-import Anthropic from '@anthropic-ai/sdk';
-import { readFileSync, writeFileSync, readdirSync, existsSync } from 'fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync, unlinkSync } from 'fs';
 import { execSync } from 'child_process';
 import * as cheerio from 'cheerio';
 import { pushWithRebase } from './lib/jekyll.js';
-import { isRefusal as isClaudeRefusal } from './lib/refusal.js';
 import { siteRepo } from './lib/paths.js';
 
 const SITE_REPO_PATH = siteRepo;
@@ -160,46 +161,14 @@ async function fetchItunesPhoto(name) {
   } catch { return null; }
 }
 
-// ─── Claude profile generation ────────────────────────────────────────────────
+// ─── Bio ──────────────────────────────────────────────────────────────────────
 
-const REFUSAL_PATTERNS = [
-  "don't have reliable", "don't have specific", "cannot confidently",
-  "cannot fulfill", "apologize", "training data", "i cannot provide",
-  "i'm unable", "i am unable", "not able to", "recommend checking",
-  "consult", "fan communities", "no information",
-];
-
-function isRefusal(text) {
-  const lower = text.toLowerCase();
-  return isClaudeRefusal(text) || REFUSAL_PATTERNS.some(p => lower.includes(p));
-}
-
-async function generateProfile(anthropic, bandName) {
-  const msg = await anthropic.messages.create({
-    model: 'claude-haiku-4-5-20251001',
-    max_tokens: 400,
-    messages: [{
-      role: 'user',
-      content: `Write a 3-sentence biography of the Visual Kei band "${bandName}" for a fan directory. This is a confirmed Visual Kei act from vkdb.jp, the definitive Japanese VK database — do not question whether they are VK. Use any specific knowledge you have about them. If your knowledge is limited, write 3 confident sentences about a Japanese VK act of that name covering their theatrical visual style, dark or dramatic sound, and their place in the indie or major VK scene. Reply with only the 3 sentences — no caveats, no apologies, no headings, no recommendations to check other sources.`,
-    }],
-  });
-  const text = msg.content[0]?.text?.trim() || null;
-  if (!text || isRefusal(text)) return null;
-  return text;
-}
-
-async function generateTopTracks(anthropic, bandName) {
-  const msg = await anthropic.messages.create({
-    model: 'claude-haiku-4-5-20251001',
-    max_tokens: 100,
-    messages: [{
-      role: 'user',
-      content: `List 3 well-known song titles by the Visual Kei band "${bandName}". Reply with just the 3 titles, one per line, no numbering, no explanation. If you don't know any songs, reply: UNKNOWN`,
-    }],
-  });
-  const text = msg.content[0]?.text?.trim() || '';
-  if (text === 'UNKNOWN' || !text) return [];
-  return text.split('\n').map(t => t.trim()).filter(Boolean).slice(0, 3);
+// Runs enrich-band.js on the new page; true when it wrote a sourced bio
+function writeSourcedBio(slug) {
+  try {
+    execSync(`node enrich-band.js ${JSON.stringify(slug)}`, { stdio: 'inherit' });
+  } catch { return false; }
+  return /^bio_sources:/m.test(readFileSync(`${BANDS_DIR}/${slug}.md`, 'utf8'));
 }
 
 // ─── File writing ─────────────────────────────────────────────────────────────
@@ -258,7 +227,6 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 async function main() {
-  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
   let sourceNames;
   if (SOURCE === 'lastfm') {
@@ -306,17 +274,15 @@ async function main() {
       }
     }
 
-    const description = await generateProfile(anthropic, name);
-    if (!description) {
-      console.log(`  → No description generated, skipping`);
+    // The bio comes from enrich-band.js, which writes only from checked
+    // sources. No sourced bio, no page.
+    writeBandFile(slug, name, photo, '', []);
+    if (!writeSourcedBio(slug)) {
+      unlinkSync(`${BANDS_DIR}/${slug}.md`);
+      console.log(`  → No sources describe this band, skipping`);
       await sleep(300);
       continue;
     }
-
-    // Top tracks
-    const topTracks = await generateTopTracks(anthropic, name);
-
-    writeBandFile(slug, name, photo, description, topTracks);
     console.log(`  ✓ Created _bands/${slug}.md`);
 
     batch.push(slug);
