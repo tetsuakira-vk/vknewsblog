@@ -95,7 +95,7 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fwww.club-zy.com%2Fs3%2Fskiyaki%2Fuploads%2Fckeditor%2Fpictures%2F903875%2Fcontent_13_11th.jpg&w=1080&h=1350&fit=cover&a=attention&output=jpg&q=90",
       "caption": "The THIRTEEN Announce 2027 Comeback Shows & 11th Anniversary Live\n\nThe THIRTEEN announce two 2027 comeback shows: 'STRIKE THE BLOOD' on February 20 at Takadanobaba CLUB PHASE and their 11th anniversary live 'DAWN OF THE ELEVENTH ERA' on March 27 at Akabane ReNY alpha.\n\nFull story at vkchronicle.com, link in bio.\n\n#TheTHIRTEEN #STRIKETHEBLOOD #DAWNOFTHEELEVENTHERA #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2026-12-29T12:50:40.025Z",
       "messageId": 3,
       "band": null,
@@ -103,7 +103,14 @@
       "slides": [
         "https://images.weserv.nl/?url=https%3A%2F%2Fwww.club-zy.com%2Fs3%2Fskiyaki%2Fuploads%2Fckeditor%2Fpictures%2F903875%2Fcontent_13_11th.jpg&w=1080&h=1350&fit=cover&a=attention&output=jpg&q=90"
       ],
-      "bot": "instagram"
+      "bot": "instagram",
+      "storyPictureOnly": false,
+      "collab": false,
+      "decidedAt": "2026-12-29T15:28:54.224Z",
+      "attempts": 1,
+      "mediaId": "17922573837572466",
+      "permalink": "https://www.instagram.com/p/DhiZo7zjR12/",
+      "postedAt": "2026-12-29T15:29:01.973Z"
     },
     "4e34e6f4f54d": {
       "file": "2026-12-29-slapsly-s-chiyu-leaves-agency-launches-fresh-era.md",
@@ -124,6 +131,7 @@
     }
   },
   "offsets": {
-    "main": 195339730
+    "main": 195339730,
+    "instagram": 870373275
   }
 }
