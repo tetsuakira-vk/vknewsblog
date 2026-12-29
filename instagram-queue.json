@@ -86,7 +86,8 @@
       "slides": [
         "https://images.weserv.nl/?url=https%3A%2F%2Fnew-img.barks.jp%2Fwp-content%2Fuploads%2F2026%2F08%2F12135916%2FSiM.jpg&w=1080&output=jpg&q=90"
       ],
-      "bot": "instagram"
+      "bot": "instagram",
+      "num": 1
     },
     "ca9763ae34bf": {
       "file": "2026-12-29-the-thirteen-announce-2027-comeback-shows-11th-anniversary-l.md",
@@ -127,11 +128,13 @@
       "slides": [
         "https://images.weserv.nl/?url=https%3A%2F%2Fwww.club-zy.com%2Fs3%2Fskiyaki%2Fuploads%2Fckeditor%2Fpictures%2F904155%2Fcontent_phIMG_1504_ccs.jpg&w=1080&output=jpg&q=90"
       ],
-      "bot": "instagram"
+      "bot": "instagram",
+      "num": 2
     }
   },
   "offsets": {
     "main": 195339730,
     "instagram": 870373275
-  }
+  },
+  "nextNum": 2
 }
