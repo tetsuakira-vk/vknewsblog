@@ -30,8 +30,10 @@ import { siteRepo } from './lib/paths.js';
 
 const BANDS_DIR     = `${siteRepo}/_bands`;
 const SLUG_MAP_FILE = 'band-slugs.json';
-const DELAY_MS      = 2000;
-const DRY           = process.argv.includes('--dry'); // print the bio, write nothing // polite delay between bands when running --all
+const DELAY_MS      = 6000;
+const DRY           = process.argv.includes('--dry'); // print the bio, write nothing
+const REPORT        = process.env.ENRICH_REPORT;      // dry run: also save old and new bios here (JSON)
+const report        = []; // polite delay between bands when running --all
 
 const HEADERS_BROWSER = {
   'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -94,10 +96,10 @@ const MUSIC_WORDS = /\b(band|musician|singer|vocalist|guitarist|bassist|drummer|
 // Wikipedia answers 429 when busy: wait and ask again rather than treat the
 // band as having no article
 async function wikiFetch(url) {
-  for (let i = 0; i < 4; i++) {
-    const res = await fetch(url, { headers: HEADERS_MB, signal: AbortSignal.timeout(10000) });
-    if (res.status !== 429) return res;
-    await new Promise(r => setTimeout(r, 5000 * (i + 1)));
+  for (let i = 0; i < 6; i++) {
+    const res = await fetch(url, { headers: HEADERS_MB, signal: AbortSignal.timeout(15000) });
+    if (res.status !== 429 && res.status !== 503) return res;
+    await new Promise(r => setTimeout(r, 10000 * (i + 1)));
   }
   throw new Error('Wikipedia rate limit');
 }
@@ -114,6 +116,39 @@ async function fetchWikipediaArticle(title) {
       .replace(/\n{3,}/g, '\n\n').trim();
     return text.length > 200 ? text.slice(0, 12000) : null;
   } catch { return null; }
+}
+
+// Japanese Wikipedia: usually much fuller for visual kei bands, and often the
+// only article. Found through the English article's language link, or by a
+// search that must name the band and say it is a band.
+async function jaWikiFetch(params) {
+  const url = `https://ja.wikipedia.org/w/api.php?format=json&${new URLSearchParams(params)}`;
+  return (await (await wikiFetch(url)).json());
+}
+
+async function fetchJaWikipedia(bandName, enTitle) {
+  try {
+    let title = null;
+    if (enTitle) {
+      const res = await wikiFetch(`https://en.wikipedia.org/w/api.php?action=query&prop=langlinks&lllang=ja&redirects=1&format=json&titles=${encodeURIComponent(enTitle)}`);
+      const page = Object.values((await res.json()).query?.pages || {})[0];
+      title = page?.langlinks?.[0]?.['*'] || null;
+    }
+    const nameKey = bandName.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    const candidates = title ? [title]
+      : ((await jaWikiFetch({ action: 'query', list: 'search', srsearch: `${bandName} バンド`, srlimit: 5 })).query?.search || []).map(r => r.title);
+    for (const t of candidates) {
+      const data = await jaWikiFetch({ action: 'query', prop: 'extracts', explaintext: 1, redirects: 1, titles: t });
+      const page = Object.values(data.query?.pages || {})[0];
+      const text = (page?.extract || '').split(/\n==\s*(脚注|出典|関連項目|外部リンク|参考文献)\s*==/)[0].trim();
+      if (text.length < 200) continue;
+      const head = text.slice(0, 1500).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+      // Found by search: the article must name the band at the start and be about a band or musician
+      if (!title && (!head.includes(nameKey) || !/バンド|ヴィジュアル系|ミュージシャン|歌手|ボーカリスト/.test(text.slice(0, 1500)))) continue;
+      return { title: page.title, text: text.slice(0, 12000) };
+    }
+  } catch { /* optional source */ }
+  return null;
 }
 
 async function fetchWikipedia(bandName) {
@@ -152,7 +187,7 @@ async function fetchWikipedia(bandName) {
       if (text && !MUSIC_WORDS.test(text + ' ' + desc)) continue;
       // The band is Japanese: an article that never says so is about someone else
       if (text && !/japan/i.test(text + ' ' + desc)) continue;
-      if (text && text.length > 80) return { text: (await fetchWikipediaArticle(data.title)) || text, thumbnail: thumb };
+      if (text && text.length > 80) return { title: data.title, text: (await fetchWikipediaArticle(data.title)) || text, thumbnail: thumb };
     } catch { continue; }
   }
   return null;
@@ -256,6 +291,28 @@ async function fetchLastfm(lastfmSlug, bandName) {
   return null;
 }
 
+// ─── VK Chronicle's own news stories ──────────────────────────────────────────
+
+// Headline and opening of our stories labelled with this band, newest first
+function ownStories(bandName, fileSlug) {
+  const key = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const keys = new Set([key(bandName), key(fileSlug)]);
+  const dir = `${siteRepo}/_posts`;
+  const out = [];
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.md')).sort().reverse()) {
+    const raw = readFileSync(`${dir}/${f}`, 'utf8');
+    const fm = raw.split('---')[1] || '';
+    let labels = [];
+    try { labels = JSON.parse(fm.match(/^labels:\s*(\[.*\])/m)?.[1] || '[]'); } catch { continue; }
+    if (!labels.includes('News') || !labels.some(l => keys.has(key(l)))) continue;
+    const title = (fm.match(/^title:\s*"?(.*?)"?\s*$/m)?.[1] || '').replace(/\\"/g, '"');
+    const body = raw.split('---').slice(2).join('---').replace(/<[^>]+>/g, ' ').replace(/[#*_>`]|\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+    out.push(`${f.slice(0, 10)}: ${title}. ${body.split(/(?<=[.!?])\s+/).slice(0, 3).join(' ')}`);
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
 // ─── MusicBrainz ─────────────────────────────────────────────────────────────
 
 function mbNameMatches(searchName, mbName) {
@@ -272,11 +329,20 @@ function mbNameMatches(searchName, mbName) {
   return aToks.filter(t => bToks.has(t)).length / aToks.length >= 0.8;
 }
 
+// MusicBrainz allows one request a second and answers 503 when busy: wait
+// and ask again, so a busy server isn't mistaken for an unknown band
+async function mbFetch(url) {
+  for (let i = 0; i < 5; i++) {
+    await new Promise(r => setTimeout(r, 1100 * (i + 1)));
+    const res = await fetch(url, { headers: HEADERS_MB, signal: AbortSignal.timeout(15000) });
+    if (res.status !== 503 && res.status !== 429) return res;
+    await new Promise(r => setTimeout(r, 5000 * (i + 1)));
+  }
+  throw new Error('MusicBrainz busy');
+}
+
 async function mbSearch(query) {
-  const res = await fetch(
-    `https://musicbrainz.org/ws/2/artist/?query=${encodeURIComponent(query)}&limit=10&fmt=json`,
-    { headers: HEADERS_MB, signal: AbortSignal.timeout(10000) }
-  );
+  const res = await mbFetch(`https://musicbrainz.org/ws/2/artist/?query=${encodeURIComponent(query)}&limit=10&fmt=json`);
   if (!res.ok) return [];
   return (await res.json()).artists || [];
 }
@@ -313,17 +379,13 @@ async function fetchMusicBrainzDiscography(bandName) {
 
     if (!artist) {
       console.log(`    MusicBrainz: no confident match for "${bandName}"`);
-      return { releases: [], confident: false };
+      return { releases: [], confident: false, members: [] };
     }
     const mbid = artist.id;
 
     // Step 2: fetch release groups
-    await new Promise(r => setTimeout(r, 1000)); // MB rate limit
-    const releaseRes = await fetch(
-      `https://musicbrainz.org/ws/2/release-group/?artist=${mbid}&type=album|ep&limit=100&fmt=json`,
-      { headers: HEADERS_MB, signal: AbortSignal.timeout(10000) }
-    );
-    if (!releaseRes.ok) return { releases: [], confident: false };
+    const releaseRes = await mbFetch(`https://musicbrainz.org/ws/2/release-group/?artist=${mbid}&type=album|ep&limit=100&fmt=json`);
+    if (!releaseRes.ok) return { releases: [], confident: false, members: [] };
     const releaseData = await releaseRes.json();
 
     const releases = (releaseData['release-groups'] || [])
@@ -336,8 +398,24 @@ async function fetchMusicBrainzDiscography(bandName) {
       }))
       .sort((a, b) => a.year.localeCompare(b.year));
 
-    return { releases, confident: jpMatch };
-  } catch { return { releases: [], confident: false }; }
+    let members = [];
+    if (jpMatch && artist.type === 'Group') {
+      try {
+        const relRes = await mbFetch(`https://musicbrainz.org/ws/2/artist/${mbid}?inc=artist-rels&fmt=json`);
+        if (relRes.ok) {
+          members = ((await relRes.json()).relations || [])
+            .filter(r => r.type === 'member of band' && r.direction === 'backward' && r.artist?.name)
+            .map(r => {
+              const role = (r.attributes || []).filter(a => !/original/i.test(a)).join(', ');
+              const years = `${r.begin?.slice(0, 4) || '?'}–${r.ended ? (r.end?.slice(0, 4) || '?') : 'present'}`;
+              return `${r.artist.name}${role ? ` (${role})` : ''}, ${years}`;
+            });
+        }
+      } catch { /* members are optional */ }
+    }
+
+    return { releases, confident: jpMatch, members };
+  } catch { return { releases: [], confident: false, members: [] }; }
 }
 
 // ─── Claude bio synthesis ─────────────────────────────────────────────────────
@@ -346,13 +424,16 @@ const words = t => (t || '').split(/\s+/).filter(Boolean).length;
 
 // Bio from the sources only. Returns null when the sources don't clearly
 // describe this act, or say too little to write anything.
-async function synthesiseBio(anthropic, bandName, { wikipedia, lastfm, discography, status }) {
+// Rough size in English words; Japanese runs about 2.5 characters a word
+const sourceSize = ({ wikipedia, jaWikipedia, lastfm, stories = [] }) =>
+  words(wikipedia?.text) + words(lastfm?.bio) + Math.round((jaWikipedia?.text.length || 0) / 2.5) + words(stories.join(' ')) / 2;
+
+async function synthesiseBio(anthropic, bandName, { wikipedia, jaWikipedia, lastfm, discography, members = [], stories = [], status }) {
   const albumList = discography
     .filter(d => d.type === 'album')
     .map(d => `${d.year}: ${d.title}`)
     .join(', ');
-  const sourceWords = words(wikipedia?.text) + words(lastfm?.bio);
-  const target = Math.max(80, Math.min(400, Math.round(sourceWords * 0.5)));
+  const target = Math.max(80, Math.min(450, Math.round(sourceSize({ wikipedia, jaWikipedia, lastfm, stories }) * 0.5)));
 
   const prompt = `Write the profile bio for the Japanese visual kei act "${bandName}" on VKChronicle.com, an English-language site for fans.
 
@@ -360,6 +441,8 @@ Rules:
 - Use ONLY facts stated in the source material below. Do not add members, dates, places, releases, achievements or descriptions of their sound that the sources don't state. Leave out anything the sources don't say.
 - If the sources are not clearly about this Japanese act, or say almost nothing about it, reply with exactly: INSUFFICIENT
 - Length: about ${target} words, and shorter if the sources say less. Never pad with general statements about visual kei.
+- Sources may disagree; prefer the encyclopedias, and leave out anything they contradict. Japanese sources: give names and titles in the usual English romanisation, keeping official English spellings.
+- VK Chronicle news items are recent stories from this site: use them for recent activity only.
 - Plain paragraphs. No headers, markdown, source attributions or sign-off lines.
 - Tone: clear and informative, written for fans who may be discovering them.
 
@@ -367,7 +450,7 @@ Output the bio text ONLY.
 
 Source material:
 
-${wikipedia?.text ? `WIKIPEDIA:\n${wikipedia.text}\n\n` : ''}${lastfm?.bio ? `LAST.FM BIO:\n${lastfm.bio.slice(0, 4000)}\n\n` : ''}${albumList ? `DISCOGRAPHY (albums, from MusicBrainz):\n${albumList}\n\n` : ''}STATUS: ${status || 'unknown'}`;
+${wikipedia?.text ? `ENGLISH WIKIPEDIA:\n${wikipedia.text}\n\n` : ''}${jaWikipedia ? `JAPANESE WIKIPEDIA (${jaWikipedia.title}):\n${jaWikipedia.text}\n\n` : ''}${lastfm?.bio ? `LAST.FM BIO:\n${lastfm.bio.slice(0, 4000)}\n\n` : ''}${members.length ? `MEMBERS (MusicBrainz):\n${members.join('\n')}\n\n` : ''}${stories.length ? `VK CHRONICLE NEWS (newest first):\n${stories.join('\n')}\n\n` : ''}${albumList ? `DISCOGRAPHY (albums, from MusicBrainz):\n${albumList}\n\n` : ''}STATUS: ${status || 'unknown'}`;
 
   const message = await anthropic.messages.create({
     model: 'claude-sonnet-5-5',
@@ -416,11 +499,17 @@ async function enrichBand(anthropic, file, slugMap) {
     fetchMusicBrainzDiscography(bandName).then(r => { console.log(`  MusicBrainz: ${r.releases.length} releases${r.confident ? '' : ' (fallback)'}`); return r; }),
   ]);
 
-  const { releases: discography, confident: mbConfident } = mbResult;
+  const { releases: discography, confident: mbConfident, members } = mbResult;
+  const jaWikipedia = await fetchJaWikipedia(bandName, wikipedia?.title);
+  console.log(`  Japanese Wikipedia: ${jaWikipedia ? `${jaWikipedia.text.length} chars (${jaWikipedia.title})` : 'not found'}`);
+  const stories = ownStories(bandName, fileSlug);
+  console.log(`  MusicBrainz members: ${members.length}; our stories: ${stories.length}`);
   // Last.fm's bio counts only on a page that looks like this Japanese act
   if (lastfm && !pageMatchesVkBand(lastfm.location, lastfm.bio)) lastfm.bio = null;
-  const hasSource = words(wikipedia?.text) + words(lastfm?.bio) >= 60;
-  const sources = [wikipedia?.text && 'wikipedia', lastfm?.bio && 'lastfm'].filter(Boolean);
+  // Enough to write from: an encyclopedia or Last.fm bio, or several of our own stories
+  const hasSource = sourceSize({ wikipedia, jaWikipedia, lastfm }) >= 60 || stories.length >= 3;
+  const sources = [wikipedia?.text && 'wikipedia', jaWikipedia && 'ja.wikipedia', lastfm?.bio && 'lastfm',
+    members.length && 'musicbrainz', stories.length && 'vkchronicle news'].filter(Boolean);
 
   // Update front matter
   let newFm = fm;
@@ -441,20 +530,23 @@ async function enrichBand(anthropic, file, slugMap) {
     const result = reassemble(newFm, body);
     if (!DRY) writeFileSync(filePath, result, 'utf8');
     console.log(`  ⚠ No sources found — front matter updated, existing bio kept (${discography.length} discography entries)`);
+    report.push({ slug: fileSlug, name: bandName, sources, old: body.trim(), new: null, reason: 'no sources' });
     return { written: false };
   }
 
   // Synthesise bio with Claude
   console.log(`  Claude: synthesising bio...`);
-  const bio = await synthesiseBio(anthropic, bandName, { wikipedia, lastfm, discography, status });
+  const bio = await synthesiseBio(anthropic, bandName, { wikipedia, jaWikipedia, lastfm, discography, members, stories, status });
 
   if (!bio || isRefusal(bio)) {
     if (!DRY) writeFileSync(filePath, reassemble(newFm, body), 'utf8');
     console.log(`  ⚠ The sources don't say enough about this act — existing bio kept`);
+    report.push({ slug: fileSlug, name: bandName, sources, old: body.trim(), new: null, reason: 'sources too thin' });
     return { written: false };
   }
 
   newFm = setFmField(newFm, 'bio_sources', sources.join(', '));
+  report.push({ slug: fileSlug, name: bandName, sources, old: body.trim(), new: bio });
   if (DRY) { console.log(`\n${bio}\n`); return { written: true, dry: true }; }
   const result = reassemble(newFm, '\n' + bio + '\n');
   writeFileSync(filePath, result, 'utf8');
@@ -478,7 +570,8 @@ async function main() {
 
     const files = readdirSync(BANDS_DIR).filter(f => f.endsWith('.md')).sort();
     for (const file of files) {
-      await enrichBand(anthropic, file, slugMap);
+      try { await enrichBand(anthropic, file, slugMap); }
+      catch (err) { console.log(`  ✗ ${file}: ${err.message}`); report.push({ slug: file.replace('.md', ''), error: err.message }); }
       await new Promise(r => setTimeout(r, DELAY_MS));
     }
   } else {
@@ -491,4 +584,6 @@ async function main() {
   }
 }
 
-main().catch(err => { console.error('Fatal:', err.message); process.exit(1); });
+main()
+  .then(() => { if (DRY && REPORT) writeFileSync(REPORT, JSON.stringify(report, null, 1)); })
+  .catch(err => { console.error('Fatal:', err.message); process.exit(1); });
