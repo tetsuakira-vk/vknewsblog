@@ -1,7 +1,14 @@
 /**
  * instagram-poster.js
  * Sends each new news story (and up to 2 interviews a month) to Telegram for
- * approval, then posts the approved ones to Instagram as a single picture.
+ * approval, then posts the approved ones to Instagram: the story's picture,
+ * plus the band's photo as a second slide when the band has a profile on the
+ * site. When the profile has an `instagram:` handle, the band is tagged and
+ * named in the caption, and the approval message offers a collaborator invite.
+ *
+ * Approvals use their own Telegram bot (INSTAGRAM_TELEGRAM_BOT_TOKEN), so
+ * nothing else reading the news bot can take the button presses. Without it
+ * the news bot (TELEGRAM_BOT_TOKEN) is used.
  *
  * Each run:
  *   1. reads the Approve / Skip button presses from Telegram
@@ -17,7 +24,8 @@
  *   node instagram-poster.js --dry --since 2026-12-27   # dry run over an earlier window
  *   INSTAGRAM_SEND_POST=<_posts file name> node instagram-poster.js   # also send that one post, whatever its age
  *
- * Needs INSTAGRAM_ACCESS_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, ANTHROPIC_API_KEY.
+ * Needs INSTAGRAM_ACCESS_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, ANTHROPIC_API_KEY;
+ * INSTAGRAM_TELEGRAM_BOT_TOKEN when the Instagram bot exists.
  * State: instagram-queue.json (owned by this script).
  */
 import 'dotenv/config';
@@ -32,7 +40,11 @@ const DRY = process.argv.includes('--dry');
 const STATE_FILE = 'instagram-queue.json';
 const IG_ID = process.env.INSTAGRAM_USER_ID || '17841414205807970'; // @vkchronicle
 const IG_TOKEN = process.env.INSTAGRAM_ACCESS_TOKEN;
-const TG_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const MAIN_TG_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const IG_TG_TOKEN = process.env.INSTAGRAM_TELEGRAM_BOT_TOKEN;
+const TG_TOKEN = IG_TG_TOKEN || MAIN_TG_TOKEN;
+const TG_BOT = IG_TG_TOKEN ? 'instagram' : 'main';
+const tokenFor = item => ((item.bot || 'main') === 'instagram' ? IG_TG_TOKEN : MAIN_TG_TOKEN);
 const TG_CHAT = process.env.TELEGRAM_CHAT_ID;
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const SITE = 'https://vkchronicle.com';
@@ -84,24 +96,109 @@ function readPost(file) {
 
 const keyFor = file => createHash('sha1').update(file).digest('hex').slice(0, 12);
 
+// ─── Band profiles ────────────────────────────────────────────────────────────
+
+// "BUCK∞TICK", "Buck-Tick" and "buck-tick" all become "bucktick"
+const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+let bands = null;
+
+function loadBands() {
+  bands = new Map();
+  const dir = path.join(siteRepo, '_bands');
+  if (!existsSync(dir)) return;
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.md'))) {
+    const fm = readFileSync(path.join(dir, f), 'utf8').split('---')[1] || '';
+    const name = field(fm, 'name');
+    if (!name) continue;
+    const handle = (field(fm, 'instagram') || '').replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/.*$/, '');
+    const band = {
+      name,
+      photo: field(fm, 'photo'),
+      instagram: /^[A-Za-z0-9._]{1,30}$/.test(handle) ? handle : null,
+    };
+    for (const k of [norm(name), norm(f.replace(/\.md$/, ''))]) if (k && !bands.has(k)) bands.set(k, band);
+  }
+}
+
+// The band a post is about: the first of its labels that names a band profile
+function bandFor(post) {
+  if (!bands) loadBands();
+  for (const label of post.labels || []) {
+    const band = bands.get(norm(label));
+    if (band) return band;
+  }
+  return null;
+}
+
+// ─── Pictures ─────────────────────────────────────────────────────────────────
+
+const LASTFM_BLANK = /2a96cbd8b46e442fc41c2b86b821562f/; // Last.fm's grey star
+
+function usableOriginal(image) {
+  const original = originalImageUrl(image || '');
+  if (!original || original === PLACEHOLDER_IMAGE || /placeholder/i.test(original) || isBlockedImage(original) || LASTFM_BLANK.test(original)) return null;
+  return original;
+}
+
+async function imageSize(base) {
+  const res = await fetch(`${base}&output=json`, { signal: AbortSignal.timeout(20000) });
+  const { width, height } = await res.json();
+  return width && height ? { width, height } : null;
+}
+
+async function checkedJpeg(url) {
+  const check = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  return check.ok && (check.headers.get('content-type') || '').startsWith('image/jpeg') ? url : null;
+}
+
 // Instagram wants a public JPEG between 4:5 (tall) and 1.91:1 (wide). Keep the
 // picture's own shape when it fits; crop around the subject only when it doesn't.
+// Returns { url, width, height } of the picture Instagram will get.
 async function instagramImage(image) {
-  const original = originalImageUrl(image || '');
-  if (!original || original === PLACEHOLDER_IMAGE || /placeholder/i.test(original) || isBlockedImage(original)) return null;
+  const original = usableOriginal(image);
+  if (!original) return null;
   const base = `https://images.weserv.nl/?url=${encodeURIComponent(original)}`;
   try {
-    const res = await fetch(`${base}&output=json`, { signal: AbortSignal.timeout(20000) });
-    const { width, height } = await res.json();
-    if (!width || !height || width < 320) return null;
-    const ratio = width / height;
-    const size = ratio < 0.8 ? '&w=1080&h=1350&fit=cover&a=attention'
-      : ratio > 1.91 ? '&w=1080&h=566&fit=cover&a=attention'
-      : '&w=1080';
-    const url = `${base}${size}&output=jpg&q=90`;
-    const check = await fetch(url, { signal: AbortSignal.timeout(20000) });
-    return check.ok && (check.headers.get('content-type') || '').startsWith('image/jpeg') ? url : null;
+    const size = await imageSize(base);
+    if (!size || size.width < 320) return null;
+    const ratio = size.width / size.height;
+    const [w, h, crop] = ratio < 0.8 ? [1080, 1350, true]
+      : ratio > 1.91 ? [1080, 566, true]
+      : [1080, Math.round(1080 / ratio), false];
+    const url = await checkedJpeg(`${base}&w=${w}${crop ? `&h=${h}&fit=cover&a=attention` : ''}&output=jpg&q=90`);
+    return url ? { url, original, width: w, height: h } : null;
   } catch { return null; }
+}
+
+// A second slide cut to the first slide's shape, because Instagram crops every
+// slide of a carousel to the shape of the first.
+async function slideLike(image, first) {
+  const original = usableOriginal(image);
+  if (!original || original === first.original) return null;
+  const base = `https://images.weserv.nl/?url=${encodeURIComponent(original)}`;
+  try {
+    const size = await imageSize(base);
+    if (!size || size.width < 500) return null; // too small to look good full width
+    // Crop to fill the frame when little is lost; otherwise show the whole
+    // photo on black, so faces are never cut off
+    const own = size.width / size.height;
+    const target = first.width / first.height;
+    const kept = Math.min(own, target) / Math.max(own, target);
+    const fit = kept >= 0.7 ? 'fit=cover&a=attention' : 'fit=contain&cbg=black';
+    return await checkedJpeg(`${base}&w=${first.width}&h=${first.height}&${fit}&output=jpg&q=90`);
+  } catch { return null; }
+}
+
+// Band photo slide, handle and caption mention for an item
+async function addBandExtras(item, post, first) {
+  const band = bandFor(post);
+  item.band = band?.name || null;
+  item.instagram = band?.instagram || null;
+  const second = band?.photo ? await slideLike(band.photo, first) : null;
+  item.slides = second ? [first.url, second] : [first.url];
+  if (item.instagram && !item.caption.includes(`@${item.instagram}`)) {
+    item.caption = item.caption.replace('\n\nFull story at', `\n\nFollow @${item.instagram}\nFull story at`);
+  }
 }
 
 // ─── Caption ──────────────────────────────────────────────────────────────────
@@ -148,8 +245,8 @@ Article: ${post.text.slice(0, 2500)}`,
 
 // ─── Telegram ─────────────────────────────────────────────────────────────────
 
-async function tg(method, payload) {
-  const res = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/${method}`, {
+async function tg(method, payload, token = TG_TOKEN) {
+  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -164,28 +261,86 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 
 function approvalText(item, status = '') {
   const head = status || `📸 <b>Instagram?</b> (${item.kind})`;
-  const text = `${head}\n<a href="${item.url}">${esc(item.title)}</a>\n\n${esc(item.caption)}`;
-  return text.length <= 1024 ? text : `${head}\n<a href="${item.url}">${esc(item.title)}</a>\n\n${esc(item.caption.slice(0, 1024 - head.length - item.url.length - item.title.length - 60))}…`;
+  const slides = (item.slides?.length || 1) > 1 ? `2 pictures: this one, then the ${esc(item.band)} photo below` : '1 picture';
+  const tags = item.instagram ? `Tags @${esc(item.instagram)}` : 'No band tag (no Instagram on the band profile)';
+  const top = `${head}\n<a href="${item.url}">${esc(item.title)}</a>\n<i>${slides}. ${tags}.</i>\n\n`;
+  const room = 1024 - top.replace(/<[^>]+>/g, '').length - 2;
+  return top + (item.caption.length <= room ? esc(item.caption) : `${esc(item.caption.slice(0, room))}…`);
+}
+
+function approvalButtons(item, key) {
+  const rows = [[
+    { text: '✅ Post to Instagram', callback_data: `ig:p:${key}` },
+    { text: '✖️ Skip', callback_data: `ig:s:${key}` },
+  ]];
+  if ((item.slides?.length || 1) > 1) rows.push([{ text: '🖼 Post story picture only', callback_data: `ig:o:${key}` }]);
+  if (item.instagram) rows.push([{ text: `🤝 Post + invite @${item.instagram} to collaborate`, callback_data: `ig:c:${key}` }]);
+  return rows;
+}
+
+async function sendApproval(item, key) {
+  const msg = await tg('sendPhoto', {
+    chat_id: TG_CHAT, photo: item.slides?.[0] || item.igImage, parse_mode: 'HTML',
+    caption: approvalText(item),
+    reply_markup: { inline_keyboard: approvalButtons(item, key) },
+  });
+  item.messageId = msg.message_id;
+  item.bot = TG_BOT;
+  if (item.slides?.length > 1) {
+    try {
+      await tg('sendPhoto', {
+        chat_id: TG_CHAT, photo: item.slides[1], caption: `Picture 2: ${item.band}`,
+        reply_parameters: { message_id: msg.message_id },
+      });
+    } catch (err) { console.warn(`  → Couldn't show picture 2: ${err.message}`); }
+  }
 }
 
 async function setStatus(item, status) {
-  if (DRY || !item.messageId) return;
+  if (DRY || !item.messageId || !tokenFor(item)) return;
   try {
     await tg('editMessageCaption', {
       chat_id: TG_CHAT, message_id: item.messageId,
       caption: approvalText(item, status), parse_mode: 'HTML',
       reply_markup: { inline_keyboard: [] },
-    });
+    }, tokenFor(item));
   } catch (err) {
     console.warn(`  → Couldn't update the Telegram message: ${err.message}`);
   }
 }
 
+// Approvals still waiting on the news bot move to the Instagram bot once it exists
+async function moveToInstagramBot(state) {
+  if (TG_BOT !== 'instagram') return;
+  for (const [key, item] of Object.entries(state.items)) {
+    if (item.status !== 'pending' || item.bot === 'instagram') continue;
+    try {
+      if (!item.slides && existsSync(path.join(siteRepo, '_posts', item.file))) {
+        const post = readPost(item.file);
+        const first = await instagramImage(post.image);
+        if (first) await addBandExtras(item, post, first);
+      }
+      const oldMessage = item.messageId;
+      await sendApproval(item, key);
+      if (oldMessage && MAIN_TG_TOKEN) {
+        await tg('editMessageReplyMarkup', { chat_id: TG_CHAT, message_id: oldMessage, reply_markup: { inline_keyboard: [] } }, MAIN_TG_TOKEN)
+          .catch(() => {});
+      }
+      console.log(`  Moved to the Instagram bot: ${item.title}`);
+    } catch (err) {
+      console.warn(`  → Couldn't move ${item.title} to the Instagram bot: ${err.message}`);
+    }
+  }
+}
+
 // Button presses since the last run. Telegram keeps them for 24 hours.
-async function readButtonPresses(state) {
-  const updates = await tg('getUpdates', { offset: state.offset || 0, timeout: 0, allowed_updates: ['callback_query'] });
+// Each bot counts its own updates, so the read position is kept per bot.
+async function readButtonPresses(state, bot = TG_BOT, token = TG_TOKEN) {
+  state.offsets ||= { main: state.offset || 0 };
+  delete state.offset;
+  const updates = await tg('getUpdates', { offset: state.offsets[bot] || 0, timeout: 0, allowed_updates: ['callback_query'] }, token);
   for (const u of updates) {
-    state.offset = u.update_id + 1;
+    state.offsets[bot] = u.update_id + 1;
     const cb = u.callback_query;
     if (!cb?.data?.startsWith('ig:')) continue;
     // Only presses in our own chat count
@@ -193,11 +348,14 @@ async function readButtonPresses(state) {
     const [, action, key] = cb.data.split(':');
     const item = state.items[key];
     let reply = 'Already handled';
-    if (item && item.status === 'pending') {
-      if (action === 'p') {
+    if (item && item.status === 'pending' && (item.bot || 'main') === bot) {
+      if (['p', 'o', 'c'].includes(action)) {
         item.status = 'approved';
+        item.storyPictureOnly = action === 'o';
+        item.collab = action === 'c';
+        const how = action === 'o' ? ' (story picture only)' : action === 'c' ? ` (inviting @${item.instagram})` : '';
         reply = 'Approved: posting shortly';
-        await setStatus(item, '⏳ <b>Approved</b>: posting to Instagram…');
+        await setStatus(item, `⏳ <b>Approved${how}</b>: posting to Instagram…`);
       } else if (action === 's') {
         item.status = 'skipped';
         reply = 'Skipped';
@@ -206,7 +364,7 @@ async function readButtonPresses(state) {
       item.decidedAt = new Date().toISOString();
       console.log(`  ${item.status}: ${item.title}`);
     }
-    try { await tg('answerCallbackQuery', { callback_query_id: cb.id, text: reply }); } catch { /* the press may be too old to answer */ }
+    try { await tg('answerCallbackQuery', { callback_query_id: cb.id, text: reply }, token); } catch { /* the press may be too old to answer */ }
   }
 }
 
@@ -224,15 +382,62 @@ async function graph(method, pathPart, params) {
   return body;
 }
 
-async function postToInstagram(item) {
-  const { id: containerId } = await graph('POST', `${IG_ID}/media`, { image_url: item.igImage, caption: item.caption });
-  // Wait for Instagram to fetch the picture
+// Wait for Instagram to fetch a picture
+async function waitReady(containerId) {
   for (let i = 0; i < 24; i++) {
     const { status_code } = await graph('GET', containerId, { fields: 'status_code' });
-    if (status_code === 'FINISHED') break;
+    if (status_code === 'FINISHED') return;
     if (status_code === 'ERROR' || status_code === 'EXPIRED') throw new Error(`Container ${status_code}`);
     await new Promise(r => setTimeout(r, 5000));
   }
+  throw new Error('Instagram took too long to fetch the picture');
+}
+
+// Builds the post, ready to publish. The band tag goes on the band photo (the
+// last slide), or on the only picture.
+async function buildContainer(item, { slides, tag, collab }) {
+  const userTags = tag && item.instagram ? { user_tags: JSON.stringify([{ username: item.instagram, x: 0.5, y: 0.5 }]) } : {};
+  const collaborators = collab && item.instagram ? { collaborators: JSON.stringify([item.instagram]) } : {};
+  if (slides.length === 1) {
+    const { id } = await graph('POST', `${IG_ID}/media`, { image_url: slides[0], caption: item.caption, ...userTags, ...collaborators });
+    await waitReady(id);
+    return id;
+  }
+  const children = [];
+  for (const [i, url] of slides.entries()) {
+    const { id } = await graph('POST', `${IG_ID}/media`, { image_url: url, is_carousel_item: 'true', ...(i === slides.length - 1 ? userTags : {}) });
+    children.push(id);
+  }
+  for (const id of children) await waitReady(id);
+  const { id } = await graph('POST', `${IG_ID}/media`, { media_type: 'CAROUSEL', children: children.join(','), caption: item.caption, ...collaborators });
+  await waitReady(id);
+  return id;
+}
+
+async function postToInstagram(item) {
+  const all = item.storyPictureOnly ? [(item.slides || [item.igImage])[0]] : (item.slides || [item.igImage]);
+  // If Instagram refuses the tag, the invite or the second picture, try again
+  // with less, before anything is published
+  const tries = [
+    { slides: all, tag: true, collab: item.collab },
+    { slides: all, tag: true, collab: false },
+    { slides: all, tag: false, collab: false },
+    { slides: all.slice(0, 1), tag: false, collab: false },
+  ].map(t => (item.instagram ? t : { ...t, tag: false, collab: false }))
+    .filter((t, i, list) => list.findIndex(u => JSON.stringify(u) === JSON.stringify(t)) === i);
+  let containerId;
+  let lastErr;
+  for (const t of tries) {
+    try {
+      containerId = await buildContainer(item, t);
+      if (t !== tries[0]) item.postedWithLess = `${t.slides.length} picture(s), tag ${t.tag ? 'on' : 'off'}, invite ${t.collab ? 'on' : 'off'}: ${lastErr?.message || ''}`.slice(0, 300);
+      break;
+    } catch (err) {
+      lastErr = err;
+      console.warn(`  → Instagram refused (${t.slides.length} picture(s), tag ${t.tag}, invite ${t.collab}): ${err.message}`);
+    }
+  }
+  if (!containerId) throw lastErr;
   const { id: mediaId } = await graph('POST', `${IG_ID}/media_publish`, { creation_id: containerId });
   const { permalink } = await graph('GET', mediaId, { fields: 'permalink' }).catch(() => ({}));
   return { mediaId, permalink };
@@ -241,21 +446,29 @@ async function postToInstagram(item) {
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 async function main() {
-  if (!TG_TOKEN || !TG_CHAT || !IG_TOKEN) {
+  if (!DRY && (!TG_TOKEN || !TG_CHAT || !IG_TOKEN)) {
     console.log('Instagram or Telegram not configured, nothing to do.');
     return;
   }
 
   const firstRun = !existsSync(STATE_FILE);
   const state = firstRun
-    ? { since: new Date().toISOString(), offset: 0, items: {} }
+    ? { since: new Date().toISOString(), offsets: {}, items: {} }
     : JSON.parse(readFileSync(STATE_FILE, 'utf8'));
   const sinceArg = process.argv[process.argv.indexOf('--since') + 1];
   if (DRY && process.argv.includes('--since')) state.since = new Date(sinceArg).toISOString();
   if (firstRun) console.log(`First run: only posts published after ${state.since} will be sent.`);
 
-  // 1. Button presses
-  if (!DRY) await readButtonPresses(state);
+  // 1. Button presses. While approvals are moving to the Instagram bot, the
+  // news bot's last presses are read too, then its waiting approvals move.
+  if (!DRY) {
+    const waitingOnNewsBot = Object.values(state.items).some(i => i.status === 'pending' && (i.bot || 'main') === 'main');
+    if (TG_BOT === 'instagram' && MAIN_TG_TOKEN && waitingOnNewsBot) {
+      await readButtonPresses(state, 'main', MAIN_TG_TOKEN).catch(err => console.warn(`  → News bot: ${err.message}`));
+      await moveToInstagramBot(state);
+    }
+    await readButtonPresses(state);
+  }
 
   // 2. Post the approved ones
   for (const item of Object.values(state.items).filter(i => i.status === 'approved')) {
@@ -317,32 +530,25 @@ async function main() {
       console.log(`  Interview limit reached this month, not sending: ${post.title}`);
       continue;
     }
-    const igImage = await instagramImage(post.image);
-    if (!igImage) {
+    const first = await instagramImage(post.image);
+    if (!first) {
       state.items[key] = { file: post.file, title: post.title, kind, status: 'no-image' };
       console.log(`  No usable picture, not sending: ${post.title}`);
       continue;
     }
 
     const item = {
-      file: post.file, title: post.title, url: post.url, kind, igImage,
+      file: post.file, title: post.title, url: post.url, kind, igImage: first.url,
       caption: await writeCaption(anthropic, post),
       status: 'pending', queuedAt: new Date().toISOString(),
     };
+    await addBandExtras(item, post, first);
     if (DRY) {
-      console.log(`\n── would send (${kind}): ${post.title}\n${igImage}\n${item.caption}\n`);
+      console.log(`\n── would send (${kind}): ${post.title}\n${item.slides.join('\n')}\nband: ${item.band || '-'}  instagram: ${item.instagram || '-'}\n${item.caption}\n`);
       continue;
     }
     try {
-      const msg = await tg('sendPhoto', {
-        chat_id: TG_CHAT, photo: igImage, parse_mode: 'HTML',
-        caption: approvalText(item),
-        reply_markup: { inline_keyboard: [[
-          { text: '✅ Post to Instagram', callback_data: `ig:p:${key}` },
-          { text: '✖️ Skip', callback_data: `ig:s:${key}` },
-        ]] },
-      });
-      item.messageId = msg.message_id;
+      await sendApproval(item, key);
       state.items[key] = item;
       sent++;
       console.log(`  Sent for approval: ${post.title}`);

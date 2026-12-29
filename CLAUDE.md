@@ -31,6 +31,8 @@ After pushing, check the next run: `gh run list -R tetsuakira-vk/vknewsblog -L 3
 
 ## Instagram
 
-- `instagram-poster.js` sends each new news post (and at most 2 interviews a month) to Telegram with Post / Skip buttons. Nothing goes to @vkchronicle without a press. It runs after `pipeline.js` every hour and again at :20 and :40.
+- `instagram-poster.js` sends each new news post (and at most 2 interviews a month) to Telegram with Post / Skip buttons. Nothing goes to @vkchronicle without a press. It runs after `pipeline.js` every hour, and cron-job.org starts it at :03, :23 and :43.
+- Approvals use their own Telegram bot (secret `INSTAGRAM_TELEGRAM_BOT_TOKEN`), because button presses on the news bot went missing. Without that secret the news bot is used.
+- A post becomes 2 pictures when one of its labels names a band profile with a `photo:`: the story picture, then the band photo cut to the same shape (shown whole on black when cropping would lose too much). An `instagram:` handle on the profile tags the band, adds "Follow @handle" to the caption and offers a collaborator-invite button. If Instagram refuses the tag, invite or second picture, it posts with less.
 - Its state is `instagram-queue.json`. Like the other state files, don't edit it by hand.
 - `node instagram-poster.js --dry --since <date>` shows what would be sent, and sends and posts nothing. `instagram-check.js` (manual job `instagram-check`) tests the token without posting.
