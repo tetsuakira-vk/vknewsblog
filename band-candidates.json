@@ -98,20 +98,9 @@
     },
     "gotcharocka": {
       "name": "GOTCHAROCKA",
-      "labels": [
-        "GOTCHAROCKA"
-      ],
-      "stories": 2,
-      "ok": true,
-      "en": "Jun (musician)",
-      "ja": "Spiv states",
-      "qid": "Q6311426",
-      "instagram": null,
-      "jaName": "Spiv states",
-      "status": "proposed",
-      "checked": "2026-12-30",
-      "num": 5,
-      "messageId": null
+      "status": "rejected",
+      "reason": "Wikipedia only has Jun (musician) / Spiv states, not a page of its own",
+      "checked": "2026-12-30"
     },
     "damianhamadascreatures": {
       "name": "Damian Hamada's Creatures",
