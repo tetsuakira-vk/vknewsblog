@@ -49,6 +49,7 @@ on:
           - auto-review-classic
           - band-status-check
           - band-builder
+          - instagram-features
           - instagram-check
           - instagram-peek
           - instagram-poster
@@ -125,6 +126,23 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node band-builder.js
+
+      # Monthly Instagram features (interview of the month on the 12th, the
+      # month's releases on its last day). Most hours nothing is due and this
+      # takes a second; when one is, the Japanese font is installed first so
+      # Japanese names draw properly. instagram-poster.js sends the cards to
+      # Telegram on its next run, once this run has committed them.
+      - name: instagram-features.js
+        if: ${{ !cancelled() && (github.event.schedule == '13 * * * *' || github.event.inputs.job == 'hourly' || github.event.inputs.job == 'instagram-features') }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          INSTAGRAM_TELEGRAM_BOT_TOKEN: ${{ secrets.INSTAGRAM_TELEGRAM_BOT_TOKEN }}
+        run: |
+          if node instagram-features.js --due; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+            fc-cache -f > /dev/null
+            node instagram-features.js
+          fi
 
       - name: fetch-popular.js
         if: github.event.schedule == '1 23 * * *' || github.event.inputs.job == 'fetch-popular'
@@ -221,6 +239,7 @@ jobs:
         if: always()
         run: |
           git add -- '*.json'
+          git add -- instagram-cards 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No state changes to commit."
             exit 0

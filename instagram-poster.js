@@ -17,6 +17,9 @@
  *   2. posts the approved stories to Instagram
  *   3. sends new eligible posts from the site's _posts to Telegram
  *
+ * The monthly features made by instagram-features.js (interview of the month,
+ * "Out in <month>") are sent the same way once their cards are on GitHub.
+ *
  * Nothing goes to Instagram without a button press. Only posts newer than the
  * first run are considered, so the back catalogue is never sent.
  *
@@ -41,6 +44,7 @@ import { originalImageUrl, isBlockedImage, PLACEHOLDER_IMAGE } from './lib/image
 
 const DRY = process.argv.includes('--dry');
 const STATE_FILE = 'instagram-queue.json';
+const FEATURES_FILE = 'instagram-features.json'; // made by instagram-features.js
 const IG_ID = process.env.INSTAGRAM_USER_ID || '17841414205807970'; // @vkchronicle
 const IG_TOKEN = process.env.INSTAGRAM_ACCESS_TOKEN;
 const MAIN_TG_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
@@ -263,10 +267,13 @@ async function tg(method, payload, token = TG_TOKEN) {
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function approvalText(item, status = '') {
-  const head = (item.num ? `<b>#${item.num}</b> ` : '') + (status || `📸 <b>Instagram?</b> (${item.kind})`);
-  const slides = (item.slides?.length || 1) > 1 ? `2 pictures: this one, then the ${esc(item.band)} photo below` : '1 picture';
-  const tags = item.instagram ? `Tags @${esc(item.instagram)}` : 'No band tag (no Instagram on the band profile)';
-  const how = status ? '' : `\nReply <b>ok</b>, <b>skip</b>${(item.slides?.length || 1) > 1 ? ', <b>only</b>' : ''}${item.instagram ? ', <b>collab</b>' : ''} to this message.`;
+  const kindName = { releases: 'monthly releases', 'interview-feature': 'interview of the month' }[item.kind] || item.kind;
+  const head = (item.num ? `<b>#${item.num}</b> ` : '') + (status || `📸 <b>Instagram?</b> (${kindName})`);
+  const slides = item.feature ? `${item.slides.length} slides: this one, the rest below`
+    : (item.slides?.length || 1) > 1 ? `2 pictures: this one, then the ${esc(item.band)} photo below` : '1 picture';
+  const tags = item.feature ? (item.handles?.length ? `Tags ${item.handles.map(h => `@${esc(h)}`).join(', ')}` : 'No band tags')
+    : item.instagram ? `Tags @${esc(item.instagram)}` : 'No band tag (no Instagram on the band profile)';
+  const how = status ? '' : `\nReply <b>ok</b>, <b>skip</b>${!item.feature && (item.slides?.length || 1) > 1 ? ', <b>only</b>' : ''}${item.instagram ? ', <b>collab</b>' : ''} to this message.`;
   const top = `${head}\n<a href="${item.url}">${esc(item.title)}</a>\n<i>${slides}. ${tags}.</i>${how}\n\n`;
   const room = 1024 - top.replace(/<[^>]+>/g, '').length - 2;
   return top + (item.caption.length <= room ? esc(item.caption) : `${esc(item.caption.slice(0, room))}…`);
@@ -277,7 +284,7 @@ function approvalButtons(item, key) {
     { text: '✅ Post to Instagram', callback_data: `ig:p:${key}` },
     { text: '✖️ Skip', callback_data: `ig:s:${key}` },
   ]];
-  if ((item.slides?.length || 1) > 1) rows.push([{ text: '🖼 Post story picture only', callback_data: `ig:o:${key}` }]);
+  if (!item.feature && (item.slides?.length || 1) > 1) rows.push([{ text: '🖼 Post story picture only', callback_data: `ig:o:${key}` }]);
   if (item.instagram) rows.push([{ text: `🤝 Post + invite @${item.instagram} to collaborate`, callback_data: `ig:c:${key}` }]);
   return rows;
 }
@@ -291,7 +298,15 @@ async function sendApproval(item, key, state) {
   });
   item.messageId = msg.message_id;
   item.bot = TG_BOT;
-  if (item.slides?.length > 1) {
+  if (item.feature && item.slides.length > 1) {
+    try {
+      const group = await tg('sendMediaGroup', {
+        chat_id: TG_CHAT, reply_parameters: { message_id: msg.message_id },
+        media: item.slides.slice(1, 10).map((url, i) => ({ type: 'photo', media: url, ...(i === 0 ? { caption: `#${item.num} slides 2 to ${item.slides.length}` } : {}) })),
+      });
+      item.slideMessageIds = group.map(m => m.message_id);
+    } catch (err) { console.warn(`  → Couldn't show the other slides: ${err.message}`); }
+  } else if (item.slides?.length > 1) {
     try {
       const second = await tg('sendPhoto', {
         chat_id: TG_CHAT, photo: item.slides[1], caption: `#${item.num} picture 2: ${item.band}`,
@@ -374,7 +389,7 @@ const statusFor = (item, action) => action === 's' ? '✖️ <b>Skipped</b>'
 function parseReply(text, replyTo, items, bot) {
   const pending = items.filter(i => i.status === 'pending' && (i.bot || 'main') === bot);
   const words = text.toLowerCase().replace(/[,.;:!]+/g, ' ').split(/\s+/).filter(Boolean);
-  const replied = replyTo && pending.find(i => i.messageId === replyTo || i.slideMessageId === replyTo);
+  const replied = replyTo && pending.find(i => i.messageId === replyTo || i.slideMessageId === replyTo || i.slideMessageIds?.includes(replyTo));
   if (replied) {
     const action = ACTION_WORDS[words[0]];
     return action ? [{ item: replied, action }] : null;
@@ -488,7 +503,9 @@ async function buildContainer(item, { slides, tag, collab }) {
   }
   const children = [];
   for (const [i, url] of slides.entries()) {
-    const { id } = await graph('POST', `${IG_ID}/media`, { image_url: url, is_carousel_item: 'true', ...(i === slides.length - 1 ? userTags : {}) });
+    const own = item.slideTags ? (tag && item.slideTags[i] ? { user_tags: JSON.stringify([{ username: item.slideTags[i], x: 0.5, y: 0.5 }]) } : {})
+      : (i === slides.length - 1 ? userTags : {});
+    const { id } = await graph('POST', `${IG_ID}/media`, { image_url: url, is_carousel_item: 'true', ...own });
     children.push(id);
   }
   for (const id of children) await waitReady(id);
@@ -506,7 +523,8 @@ async function postToInstagram(item) {
     { slides: all, tag: true, collab: false },
     { slides: all, tag: false, collab: false },
     { slides: all.slice(0, 1), tag: false, collab: false },
-  ].map(t => (item.instagram ? t : { ...t, tag: false, collab: false }))
+  ].filter(t => !item.feature || t.slides.length === all.length) // a feature is all its slides or nothing
+    .map(t => (item.instagram || item.slideTags?.some(Boolean) ? t : { ...t, tag: false, collab: false }))
     .filter((t, i, list) => list.findIndex(u => JSON.stringify(u) === JSON.stringify(t)) === i);
   let containerId;
   let lastErr;
@@ -618,6 +636,32 @@ async function main() {
 
   const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   let sent = 0;
+
+  // Monthly features from instagram-features.js, once their cards are on GitHub
+  // (they're committed at the end of the run that made them)
+  let features = {};
+  try { features = JSON.parse(readFileSync(FEATURES_FILE, 'utf8')).made || {}; } catch { /* none made yet */ }
+  for (const f of Object.values(features)) {
+    const key = `feature:${f.key}`;
+    if (f.status !== 'ready' || state.items[key]) continue;
+    if (Date.now() - new Date(f.madeAt) > EXPIRE_PENDING_HOURS * 3600e3) continue;
+    const online = await fetch(f.slides[0], { method: 'HEAD', signal: AbortSignal.timeout(20000) }).then(r => r.ok).catch(() => false);
+    if (!online) { console.log(`  ${f.title}: cards not on GitHub yet, next run`); continue; }
+    const item = {
+      feature: true, kind: f.kind, title: f.title, url: f.url, caption: f.caption,
+      slides: f.slides, slideTags: f.slideTags, handles: f.handles || [], instagram: f.instagram || null,
+      igImage: f.slides[0], status: 'pending', queuedAt: new Date().toISOString(),
+    };
+    if (DRY) { console.log(`\n── would send feature: ${f.title} (${f.slides.length} slides)\n${f.caption}\n`); continue; }
+    try {
+      await sendApproval(item, key, state);
+      state.items[key] = item;
+      sent++;
+      console.log(`  Sent for approval: ${f.title}`);
+    } catch (err) {
+      console.warn(`  → Telegram send failed, will retry next run: ${err.message}`);
+    }
+  }
   for (const post of candidates) {
     if (sent >= MAX_NEW_PER_RUN) break;
     const key = keyFor(post.file);
