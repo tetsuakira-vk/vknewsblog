@@ -499,43 +499,54 @@ CONTENT:
   };
 }
 
-
+// vkdb.jp's "trends" (動向): one entry per band event (formed, disbanded,
+// member joined or left, a revival show), listed by when it was last updated.
+// Many updates are old history being filled in, so only events from the past
+// two months or still to come count as news. (The site was rebuilt in
+// September 2026; the old NEWS.html now redirects here.)
 async function fetchVKDBNewsItems() {
-  const BASE = 'http://www.vkdb.jp';
-  const CUTOFF_DAYS = 30;
-  const cutoff = new Date(Date.now() - CUTOFF_DAYS * 86400_000);
+  const BASE = 'https://www.vkdb.jp';
+  const UPDATED_DAYS = 14;
+  const EVENT_PAST_DAYS = 60;
+  const now = Date.now();
+  const items = [];
+  const seen = new Set();
   try {
-    const res = await fetch(`${BASE}/NEWS.html`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; VKNewsBot/1.0)' },
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const html = await res.text();
-    const $ = cheerio.load(html);
-    const seen = new Set();
-    const items = [];
-    $('a[href^="/NEWS_"]').each((_, el) => {
-      const href = $(el).attr('href');
-      if (!href) return;
-      const link = `${BASE}${href}`;
-      if (seen.has(link)) return;
-      seen.add(link);
-      const title = $(el).text().trim() || href;
-
-      // Extract the date from surrounding text (format: YYYY/MM/DD or YYYY-MM-DD)
-      const ctx = $(el).parent().text();
-      const dateMatch = ctx.match(/(\d{4})[\/\-](\d{2})[\/\-](\d{2})/);
-      if (!dateMatch) return; // no date found — skip rather than assume it's new
-      const isoDate = `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}T00:00:00.000Z`;
-      if (new Date(isoDate) < cutoff) return; // older than 30 days — skip
-
-      items.push({ title, link, guid: link, isoDate });
-    });
-    console.log(`→ ${items.length} items scraped from vkdb.jp/NEWS.html (within ${CUTOFF_DAYS} days)`);
+    for (let page = 1; page <= 3; page++) {
+      const res = await fetch(`${BASE}/trends?sort=update${page > 1 ? `&page=${page}` : ''}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; VKNewsBot/1.0)' },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const $ = cheerio.load(await res.text());
+      let older = false;
+      $('a[href^="/trends/"]').each((_, el) => {
+        const href = $(el).attr('href');
+        if (!/^\/trends\/\d+$/.test(href) || seen.has(href)) return;
+        seen.add(href);
+        const row = $(el).closest('div.grow');
+        const updated = row.text().match(/更新日:\s*(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+        const event = row.parent().find('a[href^="/date/"]').first().text().trim().match(/^(\d{4})(?:\/(\d{1,2}))?(?:\/(\d{1,2}))?/);
+        if (!updated || !event) return;
+        const updatedAt = Date.UTC(updated[1], updated[2] - 1, updated[3]);
+        if (updatedAt < now - UPDATED_DAYS * 86400_000) { older = true; return; }
+        // A month or year with no day: take its last day, so recent ones still count
+        const eventAt = event[3] ? Date.UTC(event[1], event[2] - 1, event[3])
+          : event[2] ? Date.UTC(event[1], event[2], 0) : Date.UTC(event[1], 11, 31);
+        if (eventAt < now - EVENT_PAST_DAYS * 86400_000) return;
+        const band = row.find('a').not('[href^="/trends"]').first().text().trim();
+        const what = $(el).text().trim();
+        if (!band || !what) return;
+        const link = `${BASE}${href}`;
+        items.push({ title: `${band} ${what}`, link, guid: link, isoDate: new Date(updatedAt).toISOString() });
+      });
+      if (older) break;
+    }
+    console.log(`→ ${items.length} items from vkdb.jp trends (updated in ${UPDATED_DAYS} days, events from the past ${EVENT_PAST_DAYS} days or to come)`);
     return items;
   } catch (err) {
     console.warn(`  → vkdb.jp scrape failed: ${err.message}`);
-    return [];
+    return items;
   }
 }
 
