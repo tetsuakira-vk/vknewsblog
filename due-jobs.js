@@ -25,9 +25,9 @@ const MAX_TRIES = 3;
 export const JOBS = {
   'update-upcoming-widget': { every: 'daily', hour: 7, window: 1 },
   'fetch-popular':          { every: 'daily', hour: 22, window: 1 },
+  'livereport-setlists':    { every: 'daily', hour: 9, window: 1 }, // replaced livefans-pipeline (LiveFans refuses GitHub's machines)
   'weekly-digest':          { every: 'weekly', dow: 1, hour: 8, window: 2 },
   'interview-pipeline':     { every: 'weekly', dow: 3, hour: 8, window: 3 },
-  'livefans-pipeline':      { every: 'weekly', dow: 0, hour: 5, window: 2 },
   'fetch-weekly-embeds':    { every: 'weekly', dow: 0, hour: 8, window: 2 },
   'update-releases-page':   { every: 'weekly', dow: 0, hour: 8, window: 2 },
   'update-tour-dates':      { every: 'weekly', dow: 0, hour: 9, window: 2 },

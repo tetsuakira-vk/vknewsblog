@@ -1,6 +1,6 @@
 /**
  * livereport-setlists.js
- * Setlists from Japanese music press live reports (barks.jp for now), for the
+ * Setlists from Japanese music press live reports (barks.jp and SPICE), for the
  * bands that have a profile on the site. LiveFans turns GitHub's machines away,
  * so this replaces it for shows the press covers.
  *
@@ -12,7 +12,7 @@
  *   4. a page in _setlists for each of our bands on the bill, crediting and
  *      linking the report
  * Reports that only link a Spotify/Apple playlist are skipped: there is no list
- * to check.
+ * to check. natalie.mu is not a source: it answers scripts with a bot check.
  *
  * Usage:
  *   node livereport-setlists.js                 # last 8 feed pages (~3 days of barks)
@@ -27,6 +27,7 @@ import { execSync } from 'child_process';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import Anthropic from '@anthropic-ai/sdk';
+import * as cheerio from 'cheerio';
 import { siteRepo } from './lib/paths.js';
 import { pushWithRebase } from './lib/jekyll.js';
 import { loadBands } from './lib/bands.js';
@@ -34,6 +35,8 @@ import { loadBands } from './lib/bands.js';
 const args = process.argv.slice(2);
 const DRY = args.includes('--dry');
 const PAGES = args.includes('--pages') ? Number(args[args.indexOf('--pages') + 1]) : 8;
+// SPICE lists about 20 reports a page, roughly 5 days' worth
+const SPICE_PAGES = Math.max(2, Math.round(PAGES / 3));
 const TRACKING = 'posted-livereport-setlists.json';
 const SETLISTS_DIR = path.join(siteRepo, '_setlists');
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
@@ -44,7 +47,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const decode = s => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
   .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ');
 const toText = html => decode(html.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d)>/gi, '\n').replace(/<[^>]+>/g, ''))
-  .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '') // zero-width characters (barks puts them after track numbers)
+  .replace(/[\u200B-\u200D\u2060\uFEFF\uFE0E\uFE0F]/g, '') // invisible characters (barks puts them after track numbers, SPICE inside dates)
   .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n');
 // For word-for-word checks: same characters, ignoring width, quote marks and spacing
 const flat = s => String(s || '').normalize('NFKC').replace(/[「」『』“”"]/g, '').replace(/\s+/g, '').toLowerCase();
@@ -95,6 +98,49 @@ async function barksReports() {
         published: new Date(it.match(/<pubDate>(.*?)<\/pubDate>/)?.[1] || Date.now()).toISOString(),
         text: toText(it.match(/<content:encoded>([\s\S]*?)<\/content:encoded>/)?.[1] || '').replace(/The post [\s\S]*$/, ''),
       });
+    }
+    await sleep(700);
+  }
+  return out;
+}
+
+// ─── SPICE (spice.eplus.jp) ───────────────────────────────────────────────────
+
+// Its report listing, then the full page of each report about one of our bands
+async function spiceReports() {
+  const out = [];
+  const seen = new Set();
+  for (let p = 1; p <= SPICE_PAGES; p++) {
+    const url = p === 1 ? 'https://spice.eplus.jp/articles/reports' : `https://spice.eplus.jp/articles/reports?p=${p}`;
+    let html;
+    try {
+      const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
+      if (!res.ok) break;
+      html = await res.text();
+    } catch (err) { console.warn(`  ! SPICE page ${p}: ${err.message}`); break; }
+    const links = [...html.matchAll(/href="\/articles\/(\d+)"[^>]*>([\s\S]*?)<\/a>/g)]
+      .map(m => ({ id: m[1], text: m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() }))
+      .filter(l => l.text && !seen.has(l.id) && seen.add(l.id));
+    if (!links.length) break;
+    for (const l of links) {
+      if (!bandsIn(l.text).length) continue;
+      try {
+        const res = await fetch(`https://spice.eplus.jp/articles/${l.id}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
+        if (!res.ok) continue;
+        const $ = cheerio.load(await res.text());
+        const title = $('h1').first().text().trim() || l.text;
+        const body = $('.article-detail').first();
+        body.find('script, style').remove();
+        const day = l.text.match(/(20\d\d)\.(\d{1,2})\.(\d{1,2})/);
+        out.push({
+          source: 'SPICE',
+          url: `https://spice.eplus.jp/articles/${l.id}`,
+          title,
+          published: day ? new Date(Date.UTC(day[1], day[2] - 1, day[3])).toISOString() : new Date().toISOString(),
+          text: toText(body.html() || ''),
+        });
+      } catch (err) { console.warn(`  ! SPICE ${l.id}: ${err.message}`); }
+      await sleep(700);
     }
     await sleep(700);
   }
@@ -224,9 +270,11 @@ const alreadyHave = (band, date) => {
 async function main() {
   const tracking = existsSync(TRACKING) ? JSON.parse(readFileSync(TRACKING, 'utf8')) : {};
   const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  console.log(`Reading barks.jp live reports (${PAGES} feed pages)...`);
-  const reports = await barksReports();
-  console.log(`  ${reports.length} live reports`);
+  console.log(`Reading live reports: barks.jp (${PAGES} feed pages), SPICE (${SPICE_PAGES} pages)...`);
+  const barks = await barksReports();
+  const spice = await spiceReports();
+  const reports = [...barks, ...spice];
+  console.log(`  ${barks.length} barks live reports, ${spice.length} SPICE reports about our bands`);
 
   const written = [];
   for (const report of reports) {

@@ -29,7 +29,7 @@ on:
           - update-upcoming-widget
           - weekly-digest
           - interview-pipeline
-          - livefans-pipeline
+          - livereport-setlists
           - fetch-weekly-embeds
           - update-releases-page
           - update-tour-dates
@@ -185,13 +185,17 @@ jobs:
           node due-jobs.js --ran interview-pipeline $code
           exit $code
 
-      - name: livefans-pipeline.js
-        if: ${{ !cancelled() && (github.event.inputs.job == 'livefans-pipeline' || contains(steps.due.outputs.jobs, ' livefans-pipeline ')) }}
+      # Setlists from barks.jp and SPICE live reports (LiveFans, the old source,
+      # refuses GitHub's machines)
+      - name: livereport-setlists.js
+        if: ${{ !cancelled() && (github.event.inputs.job == 'livereport-setlists' || contains(steps.due.outputs.jobs, ' livereport-setlists ')) }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           set +e
-          node livefans-pipeline.js --days 7 --pages 2
+          node livereport-setlists.js
           code=$?
-          node due-jobs.js --ran livefans-pipeline $code
+          node due-jobs.js --ran livereport-setlists $code
           exit $code
 
       - name: fetch-weekly-embeds.js
