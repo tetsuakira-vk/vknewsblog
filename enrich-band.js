@@ -621,7 +621,7 @@ async function main() {
   }
 }
 
-export { fetchWikipedia, fetchJaWikipedia, ownStories, parseFrontMatter, getFmField, setFmField, reassemble };
+export { enrichBand, fetchWikipedia, fetchJaWikipedia, ownStories, parseFrontMatter, getFmField, setFmField, reassemble };
 
 // Run only when started directly, not when band-status-check.js imports it
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main()

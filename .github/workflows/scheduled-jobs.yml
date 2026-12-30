@@ -48,6 +48,7 @@ on:
           - monthly-video-roundup
           - auto-review-classic
           - band-status-check
+          - band-builder
           - instagram-check
           - instagram-peek
           - instagram-poster
@@ -116,6 +117,14 @@ jobs:
           INSTAGRAM_SEND_POST: ${{ github.event.inputs.post }}
           INSTAGRAM_TELEGRAM_BOT_TOKEN: ${{ secrets.INSTAGRAM_TELEGRAM_BOT_TOKEN }}
         run: node instagram-poster.js
+
+      # New band pages: reads your Telegram replies, builds approved pages,
+      # proposes new bands, keeps band page aliases current
+      - name: band-builder.js
+        if: ${{ !cancelled() && (github.event.schedule == '13 * * * *' || github.event.inputs.job == 'hourly' || github.event.inputs.job == 'band-builder') }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node band-builder.js
 
       - name: fetch-popular.js
         if: github.event.schedule == '1 23 * * *' || github.event.inputs.job == 'fetch-popular'
