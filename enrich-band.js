@@ -216,8 +216,9 @@ async function fetchWikipedia(bandName, override = null) {
       const thumb = rawThumb && !rawThumb.match(/\.gif[/?]|\.svg[/?]/i) ? rawThumb : null;
       // Skip same-name articles that aren't about a musical act (e.g. "Liz" the given name)
       if (text && !MUSIC_WORDS.test(text + ' ' + desc)) continue;
-      // The band is Japanese: an article that never says so is about someone else
-      if (text && !/japan/i.test(text + ' ' + desc)) continue;
+      // The act is Japanese or visual kei (a few, like Madmans Esprit, are from
+      // elsewhere): an article that says neither is about someone else
+      if (text && !/japan|visual kei/i.test(text + ' ' + desc)) continue;
       if (text && text.length > 80) return { title: data.title, text: (await fetchWikipediaArticle(data.title)) || text, thumbnail: thumb };
     } catch { continue; }
   }
@@ -466,11 +467,11 @@ async function synthesiseBio(anthropic, bandName, { wikipedia, jaWikipedia, last
     .join(', ');
   const target = Math.max(80, Math.min(450, Math.round(sourceSize({ wikipedia, jaWikipedia, lastfm, stories }) * 0.5)));
 
-  const prompt = `Write the profile bio for the Japanese visual kei act "${bandName}" on VKChronicle.com, an English-language site for fans.
+  const prompt = `Write the profile bio for the visual kei act "${bandName}" on VKChronicle.com, an English-language site for fans.
 
 Rules:
 - Use ONLY facts stated in the source material below. Do not add members, dates, places, releases, achievements or descriptions of their sound that the sources don't state. Leave out anything the sources don't say.
-- If the sources are not clearly about this Japanese act, or say almost nothing about it, reply with exactly: INSUFFICIENT
+- If the sources are not clearly about this act (a Japanese or visual kei act), or say almost nothing about it, reply with exactly: INSUFFICIENT
 - Length: about ${target} words, and shorter if the sources say less. Never pad with general statements about visual kei.
 - Sources may disagree; prefer the encyclopedias, and leave out anything they contradict. Japanese sources: give names and titles in the usual English romanisation, keeping official English spellings.
 - VK Chronicle news items are recent stories from this site: use them for recent activity only.
