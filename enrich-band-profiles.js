@@ -195,13 +195,9 @@ async function generateTopTracks(anthropic, bandName) {
 
 // ─── YouTube search ───────────────────────────────────────────────────────────
 
+// A search needs only the read-only API key, not a YouTube account login
 function getYouTubeClient() {
-  const auth = new google.auth.OAuth2(
-    process.env.YOUTUBE_CLIENT_ID,
-    process.env.YOUTUBE_CLIENT_SECRET,
-  );
-  auth.setCredentials({ refresh_token: process.env.YOUTUBE_REFRESH_TOKEN });
-  return google.youtube({ version: 'v3', auth });
+  return google.youtube({ version: 'v3', auth: process.env.YOUTUBE_API_KEY });
 }
 
 async function fetchYouTubeVideoId(youtube, bandName) {

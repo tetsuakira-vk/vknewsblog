@@ -13,19 +13,9 @@ on:
   schedule:
     - cron: '13 * * * *'    # pipeline.js — hourly (then instagram-poster.js)
     - cron: '33,53 * * * *' # instagram-poster.js — picks up Telegram approvals between hourly runs
-    - cron: '1 23 * * *'   # fetch-popular.js — daily
-    - cron: '7 7 * * *'    # update-upcoming-widget.js — daily
-    - cron: '8 8 * * 1'    # weekly-digest.js — weekly Mon
-    - cron: '18 8 * * 3'    # interview-pipeline.js — weekly Wed
-    - cron: '5 5 * * 0'    # livefans-pipeline.js — weekly Sun
-    - cron: '8 8 * * 0'    # fetch-weekly-embeds.js — weekly Sun
-    - cron: '30 8 * * 0'   # update-releases-page.js — weekly Sun
-    - cron: '30 9 * * 0'   # update-tour-dates.js — weekly Sun
-    - cron: '10 10 * * 0'   # auto-review.js — weekly Sun
-    - cron: '8 8 1 * *'    # monthly-recap.js — monthly
-    - cron: '9 9 1 * *'    # monthly-video-roundup.js — monthly
-    - cron: '11 11 1 * *'   # auto-review-classic.js — monthly
-    - cron: '27 6 3 1 *'    # band-status-check.js — yearly, 3 Jan
+  # Daily, weekly, monthly and yearly jobs have no GitHub slot of their own:
+  # each hourly run asks due-jobs.js what's due (see that file for the times)
+  # and runs it, so a skipped GitHub slot can't drop them.
   workflow_dispatch:
     inputs:
       job:
@@ -100,6 +90,12 @@ jobs:
         run: |
           git clone "https://x-access-token:${PUSH_TOKEN}@github.com/tetsuakira-vk/vkchronicle.git" "${SITE_REPO_PATH}"
 
+      # Which daily/weekly/monthly/yearly jobs are due (hourly runs only)
+      - name: due-jobs.js
+        id: due
+        if: github.event.schedule == '13 * * * *' || github.event.inputs.job == 'hourly'
+        run: node due-jobs.js | tee -a "$GITHUB_OUTPUT"
+
       - name: pipeline.js
         if: github.event.schedule == '13 * * * *' || github.event.inputs.job == 'pipeline' || github.event.inputs.job == 'hourly'
         env:
@@ -145,78 +141,143 @@ jobs:
           fi
 
       - name: fetch-popular.js
-        if: github.event.schedule == '1 23 * * *' || github.event.inputs.job == 'fetch-popular'
+        if: ${{ !cancelled() && (github.event.inputs.job == 'fetch-popular' || contains(steps.due.outputs.jobs, ' fetch-popular ')) }}
         env:
           GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
-        run: node fetch-popular.js
+        run: |
+          set +e
+          node fetch-popular.js
+          code=$?
+          node due-jobs.js --ran fetch-popular $code
+          exit $code
 
       - name: update-upcoming-widget.js
-        if: github.event.schedule == '7 7 * * *' || github.event.inputs.job == 'update-upcoming-widget'
-        run: node update-upcoming-widget.js
+        if: ${{ !cancelled() && (github.event.inputs.job == 'update-upcoming-widget' || contains(steps.due.outputs.jobs, ' update-upcoming-widget ')) }}
+        run: |
+          set +e
+          node update-upcoming-widget.js
+          code=$?
+          node due-jobs.js --ran update-upcoming-widget $code
+          exit $code
 
       - name: weekly-digest.js
-        if: github.event.schedule == '8 8 * * 1' || github.event.inputs.job == 'weekly-digest'
+        if: ${{ !cancelled() && (github.event.inputs.job == 'weekly-digest' || contains(steps.due.outputs.jobs, ' weekly-digest ')) }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: node weekly-digest.js
+        run: |
+          set +e
+          node weekly-digest.js
+          code=$?
+          node due-jobs.js --ran weekly-digest $code
+          exit $code
 
       - name: interview-pipeline.js
-        if: github.event.schedule == '18 8 * * 3' || github.event.inputs.job == 'interview-pipeline'
+        if: ${{ !cancelled() && (github.event.inputs.job == 'interview-pipeline' || contains(steps.due.outputs.jobs, ' interview-pipeline ')) }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: node interview-pipeline.js
+        run: |
+          set +e
+          node interview-pipeline.js
+          code=$?
+          node due-jobs.js --ran interview-pipeline $code
+          exit $code
 
       - name: livefans-pipeline.js
-        if: github.event.schedule == '5 5 * * 0' || github.event.inputs.job == 'livefans-pipeline'
-        run: node livefans-pipeline.js --days 7 --pages 2
+        if: ${{ !cancelled() && (github.event.inputs.job == 'livefans-pipeline' || contains(steps.due.outputs.jobs, ' livefans-pipeline ')) }}
+        run: |
+          set +e
+          node livefans-pipeline.js --days 7 --pages 2
+          code=$?
+          node due-jobs.js --ran livefans-pipeline $code
+          exit $code
 
       - name: fetch-weekly-embeds.js
-        if: github.event.schedule == '8 8 * * 0' || github.event.inputs.job == 'fetch-weekly-embeds'
+        if: ${{ !cancelled() && (github.event.inputs.job == 'fetch-weekly-embeds' || contains(steps.due.outputs.jobs, ' fetch-weekly-embeds ')) }}
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: node fetch-weekly-embeds.js
+        run: |
+          set +e
+          node fetch-weekly-embeds.js
+          code=$?
+          node due-jobs.js --ran fetch-weekly-embeds $code
+          exit $code
 
       - name: update-releases-page.js
-        if: github.event.schedule == '30 8 * * 0' || github.event.inputs.job == 'update-releases-page'
-        run: node update-releases-page.js
+        if: ${{ !cancelled() && (github.event.inputs.job == 'update-releases-page' || contains(steps.due.outputs.jobs, ' update-releases-page ')) }}
+        run: |
+          set +e
+          node update-releases-page.js
+          code=$?
+          node due-jobs.js --ran update-releases-page $code
+          exit $code
 
       - name: update-tour-dates.js
-        if: github.event.schedule == '30 9 * * 0' || github.event.inputs.job == 'update-tour-dates'
-        run: node update-tour-dates.js
+        if: ${{ !cancelled() && (github.event.inputs.job == 'update-tour-dates' || contains(steps.due.outputs.jobs, ' update-tour-dates ')) }}
+        run: |
+          set +e
+          node update-tour-dates.js
+          code=$?
+          node due-jobs.js --ran update-tour-dates $code
+          exit $code
 
       - name: auto-review.js
-        if: github.event.schedule == '10 10 * * 0' || github.event.inputs.job == 'auto-review'
+        if: ${{ !cancelled() && (github.event.inputs.job == 'auto-review' || contains(steps.due.outputs.jobs, ' auto-review ')) }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: node auto-review.js
+        run: |
+          set +e
+          node auto-review.js
+          code=$?
+          node due-jobs.js --ran auto-review $code
+          exit $code
 
       - name: band-status-check.js
-        if: github.event.schedule == '27 6 3 1 *' || github.event.inputs.job == 'band-status-check'
+        if: ${{ !cancelled() && (github.event.inputs.job == 'band-status-check' || contains(steps.due.outputs.jobs, ' band-status-check ')) }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: node band-status-check.js
+        run: |
+          set +e
+          node band-status-check.js
+          code=$?
+          node due-jobs.js --ran band-status-check $code
+          exit $code
 
       - name: monthly-recap.js
-        if: github.event.schedule == '8 8 1 * *' || github.event.inputs.job == 'monthly-recap'
+        if: ${{ !cancelled() && (github.event.inputs.job == 'monthly-recap' || contains(steps.due.outputs.jobs, ' monthly-recap ')) }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: node monthly-recap.js
+        run: |
+          set +e
+          node monthly-recap.js
+          code=$?
+          node due-jobs.js --ran monthly-recap $code
+          exit $code
 
       - name: monthly-video-roundup.js
-        if: github.event.schedule == '9 9 1 * *' || github.event.inputs.job == 'monthly-video-roundup'
+        if: ${{ !cancelled() && (github.event.inputs.job == 'monthly-video-roundup' || contains(steps.due.outputs.jobs, ' monthly-video-roundup ')) }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: node monthly-video-roundup.js
+        run: |
+          set +e
+          node monthly-video-roundup.js
+          code=$?
+          node due-jobs.js --ran monthly-video-roundup $code
+          exit $code
 
       - name: auto-review-classic.js
-        if: github.event.schedule == '11 11 1 * *' || github.event.inputs.job == 'auto-review-classic'
+        if: ${{ !cancelled() && (github.event.inputs.job == 'auto-review-classic' || contains(steps.due.outputs.jobs, ' auto-review-classic ')) }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: node auto-review-classic.js
+        run: |
+          set +e
+          node auto-review-classic.js
+          code=$?
+          node due-jobs.js --ran auto-review-classic $code
+          exit $code
 
       - name: instagram-peek
         if: github.event.inputs.job == 'instagram-peek'

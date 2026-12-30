@@ -19,8 +19,9 @@
 
 import 'dotenv/config';
 import Anthropic from '@anthropic-ai/sdk';
-import { readFileSync, writeFileSync, existsSync } from 'fs';
-import { publishToJekyll, SITE_BASE_URL } from './lib/jekyll.js';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'fs';
+import path from 'path';
+import { publishToJekyll, SITE_BASE_URL, SITE_REPO_PATH } from './lib/jekyll.js';
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -30,11 +31,24 @@ const FORCE   = process.argv.includes('--force');
 
 // ─── Date helpers ─────────────────────────────────────────────────────────────
 
+// --month 2026-11 makes that month's post (dated the 1st of the next month,
+// when it was due); otherwise it's last month's
+const MONTH_ARG = process.argv.includes('--month') ? process.argv[process.argv.indexOf('--month') + 1] : null;
+
 function lastMonthRange() {
-  const now   = new Date();
+  const now   = MONTH_ARG ? new Date(Number(MONTH_ARG.slice(0, 4)), Number(MONTH_ARG.slice(5, 7)), 1) : new Date();
   const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const end   = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
   return { start, end };
+}
+
+// The post's date when it is made by --month
+const backdate = () => (MONTH_ARG ? new Date(Date.UTC(Number(MONTH_ARG.slice(0, 4)), Number(MONTH_ARG.slice(5, 7)), 1, 9)).toISOString() : undefined);
+
+// A post with this title already on the site (a catch-up run must not post twice)
+function alreadyPosted(title) {
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+  return readdirSync(path.join(SITE_REPO_PATH, '_posts')).some(f => f.slice(11).startsWith(slug));
 }
 
 function monthName(date) {
@@ -157,7 +171,7 @@ function buildEmbed(videoId) {
 }
 
 function buildPostContent(videos, intro, month) {
-  const now    = new Date().toISOString();
+  const now    = backdate() || new Date().toISOString();
   const schema = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'NewsArticle',
@@ -207,8 +221,9 @@ ${videoBlocks}
 
 async function main() {
   const today = new Date();
-  if (today.getDate() !== 1 && !FORCE) {
-    console.log(`  → Skipping: today is the ${today.getDate()}, not the 1st. Use --force to override.`);
+  // Made on the 1st, or up to the 3rd when the 1st's run was missed
+  if (today.getDate() > 3 && !FORCE && !MONTH_ARG) {
+    console.log(`  → Skipping: today is the ${today.getDate()}, past the 1st to 3rd. Use --force or --month YYYY-MM.`);
     return;
   }
 
@@ -246,6 +261,7 @@ async function main() {
 
   const intro   = await generateIntro(allVideos, month);
   const title   = `New Visual Kei Videos — ${month}`;
+  if (alreadyPosted(title)) { console.log(`  → "${title}" is already on the site. Skipping.`); return; }
   const content = buildPostContent(allVideos, intro, month);
 
   if (DRY_RUN) {
@@ -261,7 +277,7 @@ async function main() {
     title,
     ['Visual Kei', 'Music Video', 'Monthly Roundup'],
     content,
-    { imageUrl },
+    { imageUrl, date: backdate() },
   );
   console.log(`  ✓ Published: ${postUrl}`);
 

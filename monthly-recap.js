@@ -16,8 +16,9 @@
 
 import 'dotenv/config';
 import Anthropic from '@anthropic-ai/sdk';
-import { readFileSync, existsSync } from 'fs';
-import { publishToJekyll } from './lib/jekyll.js';
+import { readFileSync, existsSync, readdirSync } from 'fs';
+import path from 'path';
+import { publishToJekyll, SITE_REPO_PATH, SITE_BASE_URL } from './lib/jekyll.js';
 import { isBlockedImage } from './lib/images.js';
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -28,11 +29,24 @@ const FORCE   = process.argv.includes('--force');
 
 // ─── Date helpers ─────────────────────────────────────────────────────────────
 
+// --month 2026-11 makes that month's post (dated the 1st of the next month,
+// when it was due); otherwise it's last month's
+const MONTH_ARG = process.argv.includes('--month') ? process.argv[process.argv.indexOf('--month') + 1] : null;
+
 function lastMonthRange() {
-  const now   = new Date();
+  const now   = MONTH_ARG ? new Date(Number(MONTH_ARG.slice(0, 4)), Number(MONTH_ARG.slice(5, 7)), 1) : new Date();
   const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const end   = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
   return { start, end };
+}
+
+// The post's date when it is made by --month
+const backdate = () => (MONTH_ARG ? new Date(Date.UTC(Number(MONTH_ARG.slice(0, 4)), Number(MONTH_ARG.slice(5, 7)), 1, 9)).toISOString() : undefined);
+
+// A post with this title already on the site (a catch-up run must not post twice)
+function alreadyPosted(title) {
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+  return readdirSync(path.join(SITE_REPO_PATH, '_posts')).some(f => f.slice(11).startsWith(slug));
 }
 
 function monthName(date) {
@@ -41,17 +55,26 @@ function monthName(date) {
 
 // ─── Load last month's posts from local JSON ──────────────────────────────────
 
+// Every post on the site in the range, read from _posts (the robot's own
+// recent-posts.json only keeps 60, fewer than a month)
 function fetchPostsInRange(start, end) {
-  if (!existsSync(RECENT_POSTS_FILE)) return [];
-  try {
-    const all = JSON.parse(readFileSync(RECENT_POSTS_FILE, 'utf8'));
-    return all.filter(p => {
-      const d = new Date(p.published);
-      return d >= start && d <= end &&
-        !p.title?.includes('Month in Review') &&
-        !p.title?.includes('Week in Review');
-    });
-  } catch { return []; }
+  const dir = path.join(SITE_REPO_PATH, '_posts');
+  const posts = [];
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.md'))) {
+    const day = new Date(`${f.slice(0, 10)}T12:00:00Z`);
+    if (isNaN(day) || day < new Date(start.getTime() - 864e5) || day > new Date(end.getTime() + 864e5)) continue;
+    const fm = (readFileSync(path.join(dir, f), 'utf8').match(/^---\n([\s\S]*?)\n---/) || [])[1] || '';
+    const get = k => fm.match(new RegExp(`^${k}:\\s*"?(.*?)"?\\s*$`, 'm'))?.[1] || null;
+    let labels = [];
+    try { labels = JSON.parse(fm.match(/^labels:\s*(\[.*\])\s*$/m)?.[1] || '[]'); } catch { /* none */ }
+    const published = new Date(get('date') || day);
+    if (published < start || published > end) continue;
+    const title = (get('title') || '').replace(/\\"/g, '"');
+    if (/Month in Review|Week in Review|This Week in Visual Kei|New Visual Kei Videos/.test(title)) continue;
+    posts.push({ title, labels, published: published.toISOString(), image: get('image'),
+      url: `${SITE_BASE_URL}/${f.slice(0, 4)}/${f.slice(5, 7)}/${f.slice(11).replace(/\.md$/, '')}/` });
+  }
+  return posts.sort((a, b) => a.published.localeCompare(b.published));
 }
 
 // ─── Summarise with Claude ────────────────────────────────────────────────────
@@ -106,8 +129,9 @@ function buildPostContent(bodyHtml, posts, month) {
 async function main() {
   const today = new Date();
 
-  if (today.getDate() !== 1 && !FORCE) {
-    console.log(`  → Skipping: today is the ${today.getDate()}, not the 1st. Use --force to override.`);
+  // Made on the 1st, or up to the 3rd when the 1st's run was missed
+  if (today.getDate() > 3 && !FORCE && !MONTH_ARG) {
+    console.log(`  → Skipping: today is the ${today.getDate()}, past the 1st to 3rd. Use --force or --month YYYY-MM.`);
     return;
   }
 
@@ -126,6 +150,7 @@ async function main() {
   const bodyHtml = await generateRecap(posts, month);
   const content  = buildPostContent(bodyHtml, posts, month);
   const title    = `Visual Kei ${month}: Month in Review`;
+  if (alreadyPosted(title)) { console.log(`  → "${title}" is already on the site. Skipping.`); return; }
 
   if (DRY_RUN) {
     console.log('\n─────────────────────────────────────────────────────────');
@@ -142,7 +167,7 @@ async function main() {
     title,
     ['Month in Review', 'Visual Kei', 'News'],
     content,
-    { imageUrl },
+    { imageUrl, date: backdate() },
   );
   console.log(`  ✓ Published: ${postUrl}`);
 }

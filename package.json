@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "auth": "node auth.js",
-    "auth-youtube": "node auth-youtube.js",
     "start": "node pipeline.js"
   },
   "dependencies": {

@@ -21,7 +21,8 @@ It runs on GitHub Actions (`.github/workflows/scheduled-jobs.yml`), not on this 
 - **vk.gy turns away scripts** (Cloudflare check, since Dec 2026). Release lists come from CDJapan's calendar through `lib/cdjapan-releases.js`. Don't try to get past the check.
 - **Duplicate checks live in `lib/duplicates.js`** and read the site's own `_posts`. `recent-titles.json` is no longer used.
 - **Secrets live in `.env` here and in GitHub Actions secrets.** Never commit them. This repo is public.
-- A new scheduled job needs both its cron line and its step in the workflow file.
+- **Daily, weekly, monthly and yearly jobs run from `due-jobs.js`, not GitHub's scheduler** (which skipped most of their slots: the November 2026 recap and video posts were lost that way). cron-job.org starts the hourly run; it asks `due-jobs.js` what's due, runs it, and records it in `job-runs.json`. A missed slot runs the next hour, within its catch-up window; a failing job gets 3 tries per slot. To add one: an entry in `JOBS` in `due-jobs.js`, and a workflow step with the same `if:`/`run:` shape as the others. The monthly posts also accept `--month YYYY-MM` to make a missed month (dated the 1st it was due).
+- There is no YouTube account side any more (no playlist, no uploaded videos, no YouTube login). Only the read-only `YOUTUBE_API_KEY` is used, to find official videos to embed.
 
 ## Where a change belongs
 
