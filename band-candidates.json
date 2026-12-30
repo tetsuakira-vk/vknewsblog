@@ -1,0 +1,109 @@
+{
+  "offset": 195339732,
+  "nextNum": 5,
+  "candidates": {
+    "zera": {
+      "name": "Zera",
+      "status": "rejected",
+      "reason": "no Wikipedia article",
+      "checked": "2026-12-30"
+    },
+    "glay": {
+      "name": "GLAY",
+      "labels": [
+        "GLAY"
+      ],
+      "stories": 3,
+      "ok": true,
+      "en": "Glay",
+      "ja": "GLAY",
+      "qid": "Q1057960",
+      "instagram": "glay0525_official",
+      "jaName": "GLAY",
+      "status": "proposed",
+      "checked": "2026-12-30",
+      "num": 1,
+      "messageId": 535
+    },
+    "goldenbomber": {
+      "name": "Golden Bomber",
+      "labels": [
+        "Golden Bomber"
+      ],
+      "stories": 3,
+      "ok": true,
+      "en": "Golden Bomber",
+      "ja": "ゴールデンボンバー (バンド)",
+      "qid": "Q1705600",
+      "instagram": null,
+      "jaName": "ゴールデンボンバー",
+      "status": "proposed",
+      "checked": "2026-12-30",
+      "num": 2,
+      "messageId": 536
+    },
+    "thethirteen": {
+      "name": "The THIRTEEN",
+      "status": "rejected",
+      "reason": "Wikipedia doesn't call it visual kei",
+      "checked": "2026-12-30"
+    },
+    "asagi": {
+      "name": "ASAGI",
+      "labels": [
+        "ASAGI"
+      ],
+      "stories": 2,
+      "ok": true,
+      "en": null,
+      "ja": "ASAGI",
+      "qid": "Q9359281",
+      "instagram": null,
+      "jaName": "ASAGI",
+      "status": "proposed",
+      "checked": "2026-12-30",
+      "num": 3,
+      "messageId": 539
+    },
+    "kuromitsu": {
+      "name": "Kuromitsu",
+      "status": "rejected",
+      "reason": "no Wikipedia article",
+      "checked": "2026-12-30"
+    },
+    "themicrohead4ns": {
+      "name": "THE MICRO HEAD 4N'S",
+      "labels": [
+        "THE MICRO HEAD 4N'S"
+      ],
+      "stories": 2,
+      "ok": true,
+      "en": null,
+      "ja": "THE MICRO HEAD 4N'S",
+      "qid": "Q17217220",
+      "instagram": null,
+      "jaName": "THE MICRO HEAD 4N'S",
+      "status": "proposed",
+      "checked": "2026-12-30",
+      "num": 4,
+      "messageId": 540
+    },
+    "gotcharocka": {
+      "name": "GOTCHAROCKA",
+      "labels": [
+        "GOTCHAROCKA"
+      ],
+      "stories": 2,
+      "ok": true,
+      "en": "Jun (musician)",
+      "ja": "Spiv states",
+      "qid": "Q6311426",
+      "instagram": null,
+      "jaName": "Spiv states",
+      "status": "proposed",
+      "checked": "2026-12-30",
+      "num": 5,
+      "messageId": null
+    }
+  }
+}
