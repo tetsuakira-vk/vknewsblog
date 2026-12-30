@@ -183,7 +183,7 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fnew-img.barks.jp%2Fwp-content%2Fuploads%2F2026%2F01%2F30113219%2F261211_YM_1256004_OK.jpg&w=1080&output=jpg&q=90",
       "caption": "LM.C Complete 20th Anniversary Tour, New Album 'POWER' Incoming\n\nLM.C concluded their 20th Anniversary Tour on December 11 at Tokyo's Kanda Square Hall. The electrorock duo will release their new album 'POWER' on January 27, 2026, featuring previously unreleased tracks including 'Holy Story.'\n\nFull story at vkchronicle.com, link in bio.\n\n#LMC #POWER #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2026-12-30T17:50:22.482Z",
       "band": "LM.C",
       "instagram": null,
@@ -194,7 +194,14 @@
       "num": 5,
       "messageId": 10,
       "bot": "instagram",
-      "slideMessageId": 11
+      "slideMessageId": 11,
+      "storyPictureOnly": false,
+      "collab": false,
+      "decidedAt": "2026-12-30T18:03:30.115Z",
+      "attempts": 1,
+      "mediaId": "17891637066626569",
+      "permalink": "https://www.instagram.com/p/DhlQJ17Dl-c/",
+      "postedAt": "2026-12-30T18:03:57.445Z"
     },
     "224e0f776696": {
       "file": "2026-12-30-the-desperado-returns-with-statice-remains-single.md",
@@ -221,7 +228,7 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fvif-music.com%2Fwp-content%2Fuploads%2F2026%2F12%2F72d3e14e3acd2949f9408b32e91b02fd.jpg&w=1080&output=jpg&q=90",
       "caption": "Plastic Tree Share Rare Archive, Announce Tour Act.5\n\nPlastic Tree released Pla chronicle, an 82-minute archive special featuring unreleased material and vintage footage from their 20th-anniversary celebrations. The band also announced Phylogenetic Tree Tour Act.5, spanning April to July 2027 across major Japanese cities.\n\nFull story at vkchronicle.com, link in bio.\n\n#PlasticTree #PhylogeneticTreeTourAct5 #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2026-12-30T17:50:47.204Z",
       "band": "Plastic Tree",
       "instagram": null,
@@ -230,7 +237,14 @@
       ],
       "num": 7,
       "messageId": 13,
-      "bot": "instagram"
+      "bot": "instagram",
+      "storyPictureOnly": false,
+      "collab": false,
+      "decidedAt": "2026-12-30T18:03:30.756Z",
+      "attempts": 1,
+      "mediaId": "18146111617723826",
+      "permalink": "https://www.instagram.com/p/DhlQL77jn6V/",
+      "postedAt": "2026-12-30T18:04:15.157Z"
     },
     "b8e7c7922a9f": {
       "file": "2026-12-30-the-micro-head-4n-s-end-15-year-run-with-emotional-o-east-fi.md",
@@ -239,7 +253,7 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fvif-music.com%2Fwp-content%2Fuploads%2F2026%2F12%2F228-l1320473.jpg&w=1080&output=jpg&q=90",
       "caption": "THE MICRO HEAD 4N'S End 15-Year Run with Emotional O-EAST Finale\n\nTHE MICRO HEAD 4N'S played their final show before an indefinite hiatus on December 18th at Spotify O-EAST in Tokyo. Guitarist SHUN.'s ongoing health struggles forced the band to pause after 15 years together.\n\nFull story at vkchronicle.com, link in bio.\n\n#THEMICROHEAD4NS #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2026-12-30T17:51:10.999Z",
       "band": "THE MICRO HEAD 4N'S",
       "instagram": null,
@@ -250,7 +264,14 @@
       "num": 8,
       "messageId": 14,
       "bot": "instagram",
-      "slideMessageId": 15
+      "slideMessageId": 15,
+      "storyPictureOnly": false,
+      "collab": false,
+      "decidedAt": "2026-12-30T18:03:30.438Z",
+      "attempts": 1,
+      "mediaId": "18115359038538595",
+      "permalink": "https://www.instagram.com/p/DhlQPNkDjn7/",
+      "postedAt": "2026-12-30T18:04:41.583Z"
     },
     "e11067117fe2": {
       "file": "2026-12-30-sadie-on-pandra-12-years-five-voices-one-vision.md",
@@ -275,7 +296,7 @@
   },
   "offsets": {
     "main": 195339730,
-    "instagram": 870373276
+    "instagram": 870373280
   },
   "nextNum": 9
 }
