@@ -324,7 +324,7 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Flastfm.freetls.fastly.net%2Fi%2Fu%2Far0%2F07b31cbac8849c55a482a897a26dcd69.jpg&w=1080&output=jpg&q=90",
       "caption": "NoGoD Welcome Guitarist 鳴 as Official Fifth Member\n\nNoGoD officially welcomed guitarist 鳴 as their fifth member on December 20, 2026, marking their first five-piece lineup in over eight years. The guitarist was inducted during the final date of their 2026 tour at Daikanyama Unit in Tokyo.\n\nFull story at vkchronicle.com, link in bio.\n\n#NoGoD #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2026-12-30T18:48:33.992Z",
       "band": "NoGoD",
       "instagram": null,
@@ -333,7 +333,14 @@
       ],
       "num": 11,
       "messageId": 25,
-      "bot": "instagram"
+      "bot": "instagram",
+      "storyPictureOnly": false,
+      "collab": false,
+      "decidedAt": "2026-12-30T19:03:33.233Z",
+      "attempts": 1,
+      "mediaId": "18050213852838852",
+      "permalink": "https://www.instagram.com/p/DhlXAIFGuze/",
+      "postedAt": "2026-12-30T19:03:47.728Z"
     },
     "994ffb3be67e": {
       "file": "2026-12-30-midoro-announce-1st-headline-show-syoku-in-february-2027.md",
@@ -360,7 +367,7 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fis1-ssl.mzstatic.com%2Fimage%2Fthumb%2FMusic211%2Fv4%2F05%2F1f%2F1b%2F051f1b31-7380-6700-1636-52f7fac98a9b%2FPA00078467_0_93778_jacket.jpg%2F600x600bb.jpg&w=1080&output=jpg&q=90",
       "caption": "Black Gene For the Next Scene Returns for Limited 2-Day Reunion\n\nBlack Gene For the Next Scene is reuniting for two shows on June 10–11, 2027 at Akasaka's ReNY alpha venue as part of Rame's 50th Anniversary event. This marks the band's first performances since their 2016 hiatus.\n\nFull story at vkchronicle.com, link in bio.\n\n#BlackGeneForTheNextScene #LEGENDNEVERDIES #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2026-12-30T18:48:47.066Z",
       "band": null,
       "instagram": null,
@@ -369,12 +376,19 @@
       ],
       "num": 13,
       "messageId": 27,
-      "bot": "instagram"
+      "bot": "instagram",
+      "storyPictureOnly": false,
+      "collab": false,
+      "decidedAt": "2026-12-30T19:03:33.588Z",
+      "attempts": 1,
+      "mediaId": "18107828399560040",
+      "permalink": "https://www.instagram.com/p/DhlXBxQmqXD/",
+      "postedAt": "2026-12-30T19:04:01.539Z"
     }
   },
   "offsets": {
     "main": 195339730,
-    "instagram": 870373280
+    "instagram": 870373282
   },
   "nextNum": 13
 }
