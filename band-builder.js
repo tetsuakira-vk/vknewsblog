@@ -110,6 +110,17 @@ async function readReplies(state) {
 
 // ─── 2. Build ────────────────────────────────────────────────────────────────
 
+// Post images are stored wrapped in the image proxy; band pages wrap their
+// photo themselves, so store the original (a double wrap doesn't load)
+function unproxied(u) {
+  try {
+    const x = new URL(u);
+    if (x.hostname !== 'images.weserv.nl' || !x.searchParams.get('url')) return u;
+    const inner = x.searchParams.get('url').replace(/^ssl:/, '');
+    return /^https?:\/\//.test(inner) ? inner : `https://${inner}`;
+  } catch { return u; }
+}
+
 const slugFor = s => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 async function build(anthropic, c, posts, written) {
@@ -118,7 +129,7 @@ async function build(anthropic, c, posts, written) {
   const file = `${slug}.md`;
   if (existsSync(`${BANDS_DIR}/${file}`)) return `a page called ${slug} already exists`;
   // Newest story's picture (never a vk.gy one: it blocks our proxy)
-  const photo = posts.find(p => p.labels.some(l => nameKey(l) === nameKey(c.name)) && p.image && !/vk\.gy/i.test(decodeURIComponent(p.image)))?.image;
+  const photo = unproxied(posts.find(p => p.labels.some(l => nameKey(l) === nameKey(c.name)) && p.image && !/vk\.gy/i.test(decodeURIComponent(p.image)))?.image || '') || null;
   const aliases = [...new Set([c.name, ...(c.labels || []), c.jaName].filter(Boolean))];
   const lines = [
     'layout: band', `name: ${JSON.stringify(c.name)}`, `title: ${JSON.stringify(c.name)}`,
@@ -260,7 +271,7 @@ async function main() {
       const failed = DRY ? null : await build(anthropic, c, posts, written);
       c.status = failed ? 'failed' : 'built';
       c.reason = failed || undefined;
-      if (!DRY) await say(failed ? `⚠ No page for ${c.name}: ${failed}.` : `✅ ${c.name} page is up: https://vkchronicle.com/bands/${c.slug}/`);
+      if (!DRY) await say(failed ? `⚠ No page for ${c.name}: ${failed}.` : `✅ ${c.name} page built. It goes live when the site next rebuilds (about 10 minutes): https://vkchronicle.com/bands/${c.slug}/`);
       if (!failed) built.push(key);
     }
     // New pages count as bands from here on
