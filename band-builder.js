@@ -175,11 +175,11 @@ async function lookUp(name, bands) {
   const ja = await fetchJaWikipedia(name, en?.title);
   if (!en && !ja) return { reason: 'no Wikipedia article' };
   if (!/visual kei|ヴィジュアル系|ビジュアル系/i.test(`${en?.text || ''} ${ja?.text || ''}`)) return { reason: "Wikipedia doesn't call it visual kei" };
-  const wd = await wikidataFor({ enTitle: en?.title, jaTitle: ja?.title });
+  const wd = await wikidataFor({ enTitle: en?.title, jaTitle: ja?.title, name });
   const jaName = ja?.title?.replace(/\s*[(（][^)）]*[)）]\s*$/, '') || wd.jaLabel || null;
   const same = bands.find(b => (wd.qid && b.wikidata === wd.qid) || [en?.title, jaName, wd.jaLabel].some(t => t && b.keys.has(nameKey(t))));
   if (same) return { reason: `same band as the ${same.name} page`, sameAs: same.file };
-  return { ok: true, en: en?.title || null, ja: ja?.title || null, qid: wd.qid, instagram: wd.instagram, jaName };
+  return { ok: true, en: en?.title || null, ja: ja?.title || null, qid: wd.qid, instagram: wd.instagram, instagramSource: wd.instagramSource, jaName };
 }
 
 async function findCandidates(state, bands, posts, written) {
@@ -217,7 +217,7 @@ async function findCandidates(state, bands, posts, written) {
     const text = `🎸 New band page? B${c.num}: ${c.name}\n` +
       `${c.stories} news stories in the last ${WINDOW_DAYS} days\n` +
       `Wikipedia: ${[c.en && `${c.en} (English)`, c.ja && `${c.ja} (Japanese)`].filter(Boolean).join(', ')}\n` +
-      `Instagram: ${c.instagram ? `@${c.instagram} (from Wikidata: check it's the band's own account, not a member's)` : 'none listed'}\n\n` +
+      `Instagram: ${c.instagram ? `@${c.instagram} (linked from ${c.instagramSource || 'its sources'}: check it's the band's own account)` : 'none listed'}\n\n` +
       `Reply ok or skip to this message, or send "ok B${c.num}" / "skip B${c.num}".` +
       (c.instagram ? `\n"ok B${c.num} noig" builds it without the Instagram handle.` : '');
     console.log(`  Proposing B${c.num} ${c.name}`);
@@ -236,16 +236,15 @@ async function backfill(bands, written) {
     const { fm, body } = splitPage(written.get(b.file) || b.raw);
     const en = await fetchWikipedia(b.name, fmValue(fm, 'wikipedia'));
     const ja = await fetchJaWikipedia(b.name, en?.title, fmValue(fm, 'ja_wikipedia'));
-    const wd = await wikidataFor({ enTitle: en?.title, jaTitle: ja?.title });
+    const wd = await wikidataFor({ enTitle: en?.title, jaTitle: ja?.title, name: b.name });
     console.log(`  ${b.name}: ${wd.qid || 'no Wikidata'}${ja ? `, ${ja.title}` : ''}${wd.instagram ? `, @${wd.instagram}` : ''}`);
     if (!wd.qid) continue;
     let next = setFm(fm, 'wikidata', wd.qid);
     const jaName = ja?.title?.replace(/\s*[(（][^)）]*[)）]\s*$/, '');
     b.aliases = [...new Set([b.name, ...b.aliases, jaName, wd.jaLabel].filter(Boolean))];
     next = setFm(next, 'aliases', b.aliases);
-    // Handles are not added here: Wikidata often lists a member's own account
-    // (Baroque → @ryo_baroque). They are listed for a person to check.
-    if (wd.instagram && !fmValue(fm, 'instagram')) console.log(`    Instagram on Wikidata, not added: @${wd.instagram}`);
+    // Handles are not added here, only listed for a person to check
+    if (wd.instagram && !fmValue(fm, 'instagram')) console.log(`    Instagram found (${wd.instagramSource}), not added: @${wd.instagram}`);
     written.set(b.file, `---\n${next.trimEnd()}\n---\n${body}`);
     b.wikidata = wd.qid;
     await new Promise(r => setTimeout(r, 1500));
