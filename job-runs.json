@@ -1,0 +1,23 @@
+{
+  "fetch-popular": {
+    "slot": "2026-12-29T22:00:00.000Z",
+    "tries": 1,
+    "ok": true,
+    "lastRun": "2026-12-30T14:48:36.554Z",
+    "lastOk": "2026-12-30T14:48:36.554Z"
+  },
+  "update-upcoming-widget": {
+    "slot": "2026-12-30T07:00:00.000Z",
+    "tries": 1,
+    "ok": true,
+    "lastRun": "2026-12-30T14:48:44.761Z",
+    "lastOk": "2026-12-30T14:48:44.761Z"
+  },
+  "interview-pipeline": {
+    "slot": "2026-12-30T08:00:00.000Z",
+    "tries": 1,
+    "ok": true,
+    "lastRun": "2026-12-30T14:51:44.535Z",
+    "lastOk": "2026-12-30T14:51:44.535Z"
+  }
+}
