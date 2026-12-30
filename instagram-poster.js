@@ -659,7 +659,17 @@ async function main() {
   console.log(`Done. ${sent} sent for approval.`);
 }
 
+// A service that can't be reached (Telegram, Instagram: a network blip on
+// GitHub's side) skips this run quietly: the queue is untouched and the next
+// run, 20 minutes later, carries on. Real errors still fail the run.
+const unreachable = err => err?.name === 'TimeoutError' || err?.name === 'AbortError' ||
+  /fetch failed|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|socket hang up/i.test(`${err?.message} ${err?.cause?.code} ${err?.cause?.message}`);
+
 main().catch(err => {
+  if (unreachable(err)) {
+    console.warn(`Skipped this run: couldn't reach a service (${err.cause?.code || err.message}). The next run carries on.`);
+    process.exit(0);
+  }
   console.error('Fatal error:', err);
   process.exit(1);
 });
