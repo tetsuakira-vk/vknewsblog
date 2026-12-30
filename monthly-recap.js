@@ -19,7 +19,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { readFileSync, existsSync, readdirSync } from 'fs';
 import path from 'path';
 import { publishToJekyll, SITE_REPO_PATH, SITE_BASE_URL } from './lib/jekyll.js';
-import { isBlockedImage } from './lib/images.js';
+import { isBlockedImage, originalImageUrl } from './lib/images.js';
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const RECENT_POSTS_FILE = './recent-posts.json';
@@ -160,7 +160,7 @@ async function main() {
     return;
   }
 
-  const imageUrl = posts.find(p => p.image && !isBlockedImage(p.image))?.image
+  const imageUrl = posts.map(p => originalImageUrl(p.image || '')).find(u => u && !isBlockedImage(u))
     || 'https://vkchronicle.com/assets/images/placeholder.jpg';
 
   const postUrl = publishToJekyll(
