@@ -156,7 +156,7 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fwww.club-zy.com%2Fs3%2Fskiyaki%2Fuploads%2Fckeditor%2Fpictures%2F903759%2Fcontent_phDRasya.jpg&w=1080&output=jpg&q=90",
       "caption": "D'ESPAIRSRAY Announce First Japan Tour in 17 Years\n\nD'ESPAIRSRAY announced their first Japan tour in 17 years, with 15 dates scheduled between April and June 2027. The legendary Visual Kei band will promote new material alongside their comeback, following their resurrection last November.\n\nFull story at vkchronicle.com, link in bio.\n\n#DESPAIRSRAY #WORLDTOUR2027REVENANT #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2026-12-30T12:48:36.398Z",
       "band": "D'ESPAIRSRAY",
       "instagram": null,
@@ -167,12 +167,19 @@
       "num": 4,
       "messageId": 6,
       "bot": "instagram",
-      "slideMessageId": 7
+      "slideMessageId": 7,
+      "storyPictureOnly": false,
+      "collab": false,
+      "decidedAt": "2026-12-30T13:03:43.827Z",
+      "attempts": 1,
+      "mediaId": "18195197905410987",
+      "permalink": "https://www.instagram.com/p/Dhkt1mLD_pR/",
+      "postedAt": "2026-12-30T13:04:01.362Z"
     }
   },
   "offsets": {
     "main": 195339730,
-    "instagram": 870373275
+    "instagram": 870373276
   },
   "nextNum": 4
 }
