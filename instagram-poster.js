@@ -267,7 +267,7 @@ async function tg(method, payload, token = TG_TOKEN) {
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function approvalText(item, status = '') {
-  const kindName = { releases: 'monthly releases', 'interview-feature': 'interview of the month' }[item.kind] || item.kind;
+  const kindName = { releases: 'monthly releases', 'interview-feature': 'interview of the month', setlists: 'setlists of the month' }[item.kind] || item.kind;
   const head = (item.num ? `<b>#${item.num}</b> ` : '') + (status || `📸 <b>Instagram?</b> (${kindName})`);
   const slides = item.feature ? `${item.slides.length} slides: this one, the rest below`
     : (item.slides?.length || 1) > 1 ? `2 pictures: this one, then the ${esc(item.band)} photo below` : '1 picture';

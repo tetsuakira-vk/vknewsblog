@@ -7,6 +7,8 @@
  *                 checked word for word against our article, and a card crediting
  *                 the original Japanese site. If there is no interview to pick,
  *                 you get a Telegram message instead.
+ *   21st          Setlists of the month: the 3 setlists from the past 5 weeks by
+ *                 the bands we've covered most in the past year, one card each.
  *   Last day      "Out in <month>": the month's visual kei releases from
  *                 CDJapan's calendar, one slide per release, and a closing card
  *                 with what is already announced for next month.
@@ -20,6 +22,7 @@
  *   node instagram-features.js                   # make whatever is due
  *   node instagram-features.js --make releases 2026-12 --dry   # make one now; --dry writes cards to --out (default /tmp) only
  *   node instagram-features.js --make interview 2026-12 --dry
+ *   node instagram-features.js --make setlists 2026-12 --dry
  *
  * Needs ANTHROPIC_API_KEY (interview picks); TELEGRAM_* for the "no interview" note.
  * State: instagram-features.json (owned by this script; read by instagram-poster.js).
@@ -32,7 +35,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { siteRepo } from './lib/paths.js';
 import { fetchReleases, baseTitle, bandPhoto } from './lib/cdjapan-releases.js';
 import { originalImageUrl, isBlockedImage } from './lib/images.js';
-import { listCard, releaseCard, photoCard, quoteCard, noteCard, fetchImage } from './lib/cards.js';
+import { listCard, releaseCard, photoCard, quoteCard, noteCard, setlistCard, fetchImage } from './lib/cards.js';
+import { loadBands, loadPosts, nameKey } from './lib/bands.js';
 
 const STATE_FILE = 'instagram-features.json';
 const CARDS_DIR = 'instagram-cards';
@@ -41,6 +45,9 @@ const SITE = 'https://vkchronicle.com';
 const START_HOUR = 8;        // UTC
 const LATE_DAYS = 3;
 const INTERVIEW_DAY = 12;
+const SETLISTS_DAY = 21;
+const SETLISTS_WINDOW_DAYS = 35;
+const SETLISTS_PICK = 3;
 const MAX_RELEASE_SLIDES = 8; // + title card + "coming next" card = 10, Instagram's limit
 const FORMATS = /CD|DVD|Blu-ray|Vinyl|LP|Cassette/i;
 
@@ -286,6 +293,99 @@ ${list}`,
   };
 }
 
+// ─── Setlists of the month ────────────────────────────────────────────────────
+
+function readSetlist(file) {
+  const raw = readFileSync(path.join(siteRepo, '_setlists', file), 'utf8');
+  const m = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+  if (!m) return null;
+  const [, fm, body] = m;
+  const list = heading => {
+    const part = body.split(new RegExp(`^## ${heading}\\s*$`, 'm'))[1];
+    if (!part) return [];
+    return part.split(/^## /m)[0].split('\n').map(l => l.match(/^\s*\d+\.\s+(.+?)\s*$/)?.[1]).filter(Boolean);
+  };
+  return {
+    file,
+    date: String(fmField(fm, 'date') || file.slice(0, 10)).slice(0, 10),
+    band: fmField(fm, 'band'),
+    venue: fmField(fm, 'venue'),
+    tour: fmField(fm, 'tour'),
+    sourceName: fmField(fm, 'source_name'),
+    sourceUrl: fmField(fm, 'source_url'),
+    songs: list('Setlist'),
+    encore: list('Encore'),
+    slug: file.replace(/\.md$/, ''),
+  };
+}
+
+async function makeSetlists(ym, state) {
+  const key = `setlists-${ym}`;
+  const end = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, SETLISTS_DAY));
+  const from = new Date(end - SETLISTS_WINDOW_DAYS * 864e5).toISOString().slice(0, 10);
+  const to = end.toISOString().slice(0, 10);
+  const featured = new Set(Object.values(state.made || {}).flatMap(f => f.setlists || []));
+
+  // How much we've covered each band in the past year: its stories on the site
+  const bands = loadBands();
+  const yearAgo = new Date(end - 365 * 864e5).toISOString().slice(0, 10);
+  const stories = new Map();
+  for (const p of loadPosts().filter(p => p.date >= yearAgo && p.date <= to)) {
+    const keys = new Set(p.labels.map(nameKey));
+    for (const b of bands) if ([...b.keys].some(k => keys.has(k))) stories.set(b.slug, (stories.get(b.slug) || 0) + 1);
+  }
+  const bandOf = name => bands.find(b => b.keys.has(nameKey(name))) || null;
+
+  const all = readdirSync(path.join(siteRepo, '_setlists')).filter(f => f.endsWith('.md')).map(readSetlist)
+    .filter(s => s && s.date >= from && s.date <= to && !featured.has(s.file) && s.songs.length + s.encore.length >= 5);
+  const ranked = all.map(s => ({ ...s, page: bandOf(s.band) }))
+    .map(s => ({ ...s, score: stories.get(s.page?.slug) || 0 }))
+    .sort((a, b) => b.score - a.score || (b.songs.length + b.encore.length) - (a.songs.length + a.encore.length));
+  const chosen = [];
+  for (const s of ranked) if (!chosen.some(c => (c.page?.slug || c.band) === (s.page?.slug || s.band))) chosen.push(s);
+  const pick = chosen.slice(0, SETLISTS_PICK);
+  console.log(`  ${all.length} setlists from ${from} to ${to}; picked: ${pick.map(s => `${s.band} (${s.score} stories)`).join(', ')}`);
+  if (pick.length < 2) return { key, status: 'none', reason: `only ${pick.length} setlist(s) from the past 5 weeks` };
+
+  const label = 'SETLISTS OF THE MONTH';
+  const save = saver(key);
+  const showLine = s => [s.venue, longDate(s.date)].filter(Boolean).join('  ·  ');
+  const slides = [save(await listCard({
+    label, kicker: 'SETLISTS OF THE MONTH', heading: `${monthName(ym)} ${ym.slice(0, 4)}`,
+    sub: `${pick.length} shows, every song in order`,
+    items: pick.map(s => ({ date: shortDate(s.date), artist: s.band, title: clip(s.venue || s.tour || 'Live', 40) })),
+    footer: 'Swipe for the setlists →',
+  }))];
+  const slideTags = [null];
+  for (const s of pick) {
+    const page = band(s.band);
+    const photo = page?.photo ? await fetchImage(originalImageUrl(page.photo)) : null;
+    const songs = [...s.songs.map((t, i) => ({ n: i + 1, title: t })), ...s.encore.map((t, i) => ({ n: i + 1, title: t, encore: true }))];
+    slides.push(save(await setlistCard({
+      label, photo, band: s.band, event: s.tour || '', details: showLine(s), songs,
+      credit: s.sourceName ? `Setlist: ${s.sourceName}${/livefans/i.test(s.sourceName) ? '' : ' live report'}` : null,
+    })));
+    slideTags.push(page?.instagram || null);
+  }
+
+  const handles = [...new Set(slideTags.filter(Boolean))];
+  const tags = uniqTags([...pick.map(s => tagFor(s.band)), '#setlist', ...BASE_TAGS]).join(' ');
+  const lines = pick.map(s => {
+    const h = band(s.band)?.instagram;
+    return `${s.band}${h ? ` @${h}` : ''}: ${showLine(s)}${s.tour ? ` (${s.tour})` : ''}, ${s.songs.length + s.encore.length} songs`;
+  });
+  const credits = [...new Set(pick.map(s => s.sourceName).filter(Boolean))].join(', ');
+  const caption = `Setlists of the month: ${pick.map(s => s.band).join(', ')}.\n\n${lines.join('\n')}\n\n` +
+    `Setlists via ${credits}. Every setlist is at vkchronicle.com, link in bio.\n\n${tags}`;
+  return {
+    key, kind: 'setlists', status: 'ready', month: ym,
+    title: `Setlists of the month: ${pick.map(s => s.band).join(', ')}`,
+    url: `${SITE}/setlists/`,
+    caption: caption.slice(0, 2200), slides, slideTags, handles,
+    setlists: pick.map(s => s.file),
+  };
+}
+
 // ─── What is due ──────────────────────────────────────────────────────────────
 
 function dueNow(state, now = new Date()) {
@@ -296,6 +396,8 @@ function dueNow(state, now = new Date()) {
   const startedToday = now.getUTCHours() >= START_HOUR;
   // Interview: from the 12th, up to 3 days late
   if (!made[`interview-${ym}`] && day >= INTERVIEW_DAY && day <= INTERVIEW_DAY + LATE_DAYS && (day > INTERVIEW_DAY || startedToday)) due.push(['interview', ym]);
+  // Setlists: from the 21st, up to 3 days late
+  if (!made[`setlists-${ym}`] && day >= SETLISTS_DAY && day <= SETLISTS_DAY + LATE_DAYS && (day > SETLISTS_DAY || startedToday)) due.push(['setlists', ym]);
   // Releases: on the month's last day, or up to 3 days into the next month
   const last = lastDay(ym);
   if (!made[`releases-${ym}`] && day === last && startedToday) due.push(['releases', ym]);
@@ -330,7 +432,7 @@ async function main() {
 
   for (const [kind, ym] of jobs) {
     console.log(`Making ${kind} for ${ym}...`);
-    const feature = kind === 'releases' ? await makeReleases(ym) : await makeInterview(ym, state);
+    const feature = kind === 'releases' ? await makeReleases(ym) : kind === 'setlists' ? await makeSetlists(ym, state) : await makeInterview(ym, state);
     feature.madeAt = new Date().toISOString();
     if (DRY) { console.log(JSON.stringify(feature, null, 2)); continue; }
     state.made[feature.key] = feature;
@@ -339,7 +441,7 @@ async function main() {
       console.log(`  ✓ ${feature.slides.length} cards made; instagram-poster sends them for approval once they're on GitHub`);
     } else {
       console.log(`  Nothing to post: ${feature.reason}`);
-      const what = kind === 'releases' ? `"Out in ${monthName(ym)}"` : `Interview of the month (${monthName(ym)})`;
+      const what = kind === 'releases' ? `"Out in ${monthName(ym)}"` : kind === 'setlists' ? `Setlists of the month (${monthName(ym)})` : `Interview of the month (${monthName(ym)})`;
       await telegram(`📸 ${what}: not made this month, ${feature.reason}.`);
     }
   }
