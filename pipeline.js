@@ -20,6 +20,7 @@ import { pushWithRebase, proxiedImageUrl } from './lib/jekyll.js';
 import { findPostImage, isBlockedImage, isImageAccessible, loadUsedImages, normalizeName, originalImageUrl } from './lib/images.js';
 import { findDuplicateStory, findPostBySource, isInterview } from './lib/duplicates.js';
 import { siteRepo } from './lib/paths.js';
+import { loadBands } from './lib/bands.js';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -42,6 +43,7 @@ const VK_DEDICATED_DOMAINS = [
   'crimsonlotus.eu',   // French VK promo site — 100% VK content
   'vkdb.jp',           // Japanese VK database — 100% VK content
   'club-zy.com',       // VK magazine/news site — 100% VK content
+  'vif-music.com',     // Vif — Japanese rock news, nearly all VK (the blocklist catches the rest)
 ];
 
 // Known non-VK J-rock/J-pop bands — blocked at the filter stage regardless of source.
@@ -50,6 +52,7 @@ const NON_VK_BANDS = [
   // Mainstream J-rock — never VK
   'the back horn', 'back horn',
   'cloudy', // newer J-rock, not VK
+  'wands', // 90s pop-rock, not VK (Vif covers them)
   'one ok rock',
   'radwimps',
   'mrs. green apple', 'mrs green apple',
@@ -124,6 +127,7 @@ const VK_KEYWORDS = [
   'petit brabancon', 'chaidura', 'dimlim', 'memento mori',
   'hanabie', 'onmyo-za', 'onmyoza', 'd=out', 'dout', 'la:sadies',
   'miyavi', 'yoshiki', 'teru', 'sugizo', 'inoran',
+  '甘い暴力', 'amai bouryoku',
 ];
 
 // ─── Reviewed albums (for internal linking) ──────────────────────────────────
@@ -239,26 +243,52 @@ function isVKGYSelfPromo(link = '', title = '') {
   return VKGY_SELFPROMO_SLUGS.some(kw => slug.includes(kw) || lower.includes(kw));
 }
 
-function hasVKKeyword(text = '') {
-  const lower = text.toLowerCase();
-  return VK_KEYWORDS.some(kw => lower.includes(kw));
+// Keywords and the names of bands with a page on the site. Latin names must
+// stand as whole words ("kyo" is not in "Tokyo", "eve" is not in "every");
+// Japanese ones match anywhere. A short plain word ("merry", "born", "sid")
+// only counts in the title: in a summary it is usually just English.
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const norm = s => String(s || '').toLowerCase().replace(/[’‘`´]/g, "'");
+function matcher(word) {
+  const w = norm(word).trim();
+  if (/^[\x00-\x7f]+$/.test(w)) {
+    return { re: new RegExp(`(?<![a-z0-9])${esc(w)}(?![a-z0-9])`), titleOnly: /^[a-z]{1,6}$/.test(w) };
+  }
+  return { re: { test: t => t.includes(w) }, titleOnly: false };
+}
+let VK_MATCHERS = null;
+function vkMatchers() {
+  if (VK_MATCHERS) return VK_MATCHERS;
+  let bandNames = [];
+  try { bandNames = loadBands().flatMap(b => [b.name, ...b.aliases]); } catch { /* no site checkout */ }
+  const words = [...new Set([...VK_KEYWORDS, ...bandNames].map(w => norm(w).trim()).filter(w => w.length >= 2))];
+  VK_MATCHERS = words.map(matcher);
+  return VK_MATCHERS;
+}
+const NON_VK_MATCHERS = NON_VK_BANDS.map(matcher);
+const hits = (matchers, title, snippet) => {
+  const t = norm(title), all = `${t} ${norm(snippet)}`;
+  return matchers.some(m => m.re.test(m.titleOnly ? t : all));
+};
+
+function hasVKKeyword(title = '', snippet = '') {
+  return hits(vkMatchers(), title, snippet);
 }
 
-function isNonVKBand(text = '') {
-  const lower = text.toLowerCase();
-  return NON_VK_BANDS.some(band => lower.includes(band));
+function isNonVKBand(title = '', snippet = '') {
+  return hits(NON_VK_MATCHERS, title, snippet);
 }
 
 function isVKContent(item) {
-  const titleAndSnippet = [item.title, item.contentSnippet || ''].join(' ');
+  const snippet = item.contentSnippet || '';
   // Blocklist check first — known non-VK bands always rejected, regardless of source
-  if (isNonVKBand(titleAndSnippet)) return false;
+  if (isNonVKBand(item.title, snippet)) return false;
   // vk.gy self-promotion (playlists, roundups) — not news, skip
   if (isVKGYSelfPromo(item.link, item.title)) return false;
   if (isVKDedicatedSource(item.link)) return true;
   // For general sources: only check title + short snippet, NOT full article body.
   // Checking full body causes false positives (e.g. non-VK article that mentions a VK band in passing).
-  return hasVKKeyword(titleAndSnippet);
+  return hasVKKeyword(item.title, snippet);
 }
 
 // The interview script reads the same Barks V-ROCK interviews
@@ -723,6 +753,8 @@ async function main() {
     'https://crimsonlotus.eu/feed/',
     'https://aramajapan.com/tag/visual-kei/feed/',
     'https://www.jpopgo.co.uk/feed/',
+    'https://vif-music.com/feed/',
+    'https://gekirock.com/news/index.xml',
   ];
 
   let feed = { items: [] };
