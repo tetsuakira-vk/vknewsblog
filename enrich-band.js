@@ -624,6 +624,6 @@ async function main() {
 export { enrichBand, fetchWikipedia, fetchJaWikipedia, ownStories, parseFrontMatter, getFmField, setFmField, reassemble };
 
 // Run only when started directly, not when band-status-check.js imports it
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main()
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main()
   .then(() => { if (DRY && REPORT) writeFileSync(REPORT, JSON.stringify(report, null, 1)); })
   .catch(err => { console.error('Fatal:', err.message); process.exit(1); });

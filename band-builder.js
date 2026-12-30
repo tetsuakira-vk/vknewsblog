@@ -175,6 +175,16 @@ async function lookUp(name, bands) {
   const ja = await fetchJaWikipedia(name, en?.title);
   if (!en && !ja) return { reason: 'no Wikipedia article' };
   if (!/visual kei|ヴィジュアル系|ビジュアル系/i.test(`${en?.text || ''} ${ja?.text || ''}`)) return { reason: "Wikipedia doesn't call it visual kei" };
+  // The article must be the band's own: "GOTCHAROCKA" redirects to its
+  // guitarist's page, which is not enough for a band page
+  const own = t => t && nameKey(t) === nameKey(name);
+  // ...unless the article is a solo artist's, under the name they perform as
+  // (T.M.Revolution is Takanori Nishikawa's stage name)
+  const lead = `${en?.text || ''}`.slice(0, 600).toLowerCase();
+  const esc = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const stageName = lead.includes(name.toLowerCase()) &&
+    new RegExp(`(stage name|professionally known|better known|known by (his|her|the) (stage )?name|(one-man|solo)[a-z -]{0,20}project|performs? (as|under)|under the (stage )?name)[^.]{0,80}${esc}|${esc}[^.]{0,60}(stage name|solo project)`).test(lead);
+  if (!own(en?.title) && !own(ja?.title) && !stageName) return { reason: `Wikipedia only has ${[en?.title, ja?.title].filter(Boolean).join(' / ')}, not a page of its own` };
   const wd = await wikidataFor({ enTitle: en?.title, jaTitle: ja?.title, name });
   const jaName = ja?.title?.replace(/\s*[(（][^)）]*[)）]\s*$/, '') || wd.jaLabel || null;
   const same = bands.find(b => (wd.qid && b.wikidata === wd.qid) || [en?.title, jaName, wd.jaLabel].some(t => t && b.keys.has(nameKey(t))));
@@ -198,7 +208,9 @@ async function findCandidates(state, bands, posts, written) {
   for (const [key, e] of [...counts].sort((a, b) => b[1].stories - a[1].stories)) {
     if (e.stories < MIN_STORIES || proposed >= MAX_PROPOSALS_PER_RUN) continue;
     const prev = state.candidates[key];
-    if (prev && (prev.status !== 'rejected' || prev.checked > daysAgo(RECHECK_DAYS))) continue;
+    // A proposal Telegram never delivered is made again
+    const unsent = prev?.status === 'proposed' && !prev.messageId;
+    if (prev && !unsent && (prev.status !== 'rejected' || prev.checked > daysAgo(RECHECK_DAYS))) continue;
     console.log(`  Checking ${e.name} (${e.stories} stories)…`);
     const r = await lookUp(e.name, bands);
     if (!r.ok) {
@@ -213,7 +225,7 @@ async function findCandidates(state, bands, posts, written) {
       }
       continue;
     }
-    const c = { name: e.name, labels: [...e.labels], stories: e.stories, ...r, status: 'proposed', checked: today, num: ++state.nextNum };
+    const c = { name: e.name, labels: [...e.labels], stories: e.stories, ...r, status: 'proposed', checked: today, num: prev?.num || ++state.nextNum };
     const text = `🎸 New band page? B${c.num}: ${c.name}\n` +
       `${c.stories} news stories in the last ${WINDOW_DAYS} days\n` +
       `Wikipedia: ${[c.en && `${c.en} (English)`, c.ja && `${c.ja} (Japanese)`].filter(Boolean).join(', ')}\n` +
