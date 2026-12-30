@@ -384,11 +384,71 @@
       "mediaId": "18107828399560040",
       "permalink": "https://www.instagram.com/p/DhlXBxQmqXD/",
       "postedAt": "2026-12-30T19:04:01.539Z"
+    },
+    "619070ace460": {
+      "file": "2026-12-30-drummer-announces-departure.md",
+      "title": "メイメイ Drummer タカヒロ Announces Departure",
+      "kind": "news",
+      "status": "no-image"
+    },
+    "5707f8a2e073": {
+      "file": "2026-12-30-d-cry-disband-final-show-set-for-february-2027.md",
+      "title": "D†Cry Disband: Final Show Set for February 2027",
+      "url": "https://vkchronicle.com/2026/12/d-cry-disband-final-show-set-for-february-2027/",
+      "kind": "news",
+      "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fis1-ssl.mzstatic.com%2Fimage%2Fthumb%2FMusic211%2Fv4%2Fef%2F3e%2F34%2Fef3e3450-1a8e-7877-2687-8bfa8494a9a6%2F15866100.jpg%2F600x600bb.jpg&w=1080&output=jpg&q=90",
+      "caption": "D†Cry Disband: Final Show Set for February 2027\n\nVisual Kei band D†Cry has announced they will disband following a final performance at HOLIDAY SHINJUKU on February 20, 2027. The announcement was made via the band's official Twitter account on December 18, 2026.\n\nFull story at vkchronicle.com, link in bio.\n\n#DCry #visualkei #ヴィジュアル系 #vkei #jrock",
+      "status": "pending",
+      "queuedAt": "2026-12-30T19:48:30.475Z",
+      "band": null,
+      "instagram": null,
+      "slides": [
+        "https://images.weserv.nl/?url=https%3A%2F%2Fis1-ssl.mzstatic.com%2Fimage%2Fthumb%2FMusic211%2Fv4%2Fef%2F3e%2F34%2Fef3e3450-1a8e-7877-2687-8bfa8494a9a6%2F15866100.jpg%2F600x600bb.jpg&w=1080&output=jpg&q=90"
+      ],
+      "num": 14,
+      "messageId": 32,
+      "bot": "instagram"
+    },
+    "4719e945e1f8": {
+      "file": "2026-12-30-quattro-cantare-drops-greensleeves-with-yuki-guest-vocal.md",
+      "title": "Quattro Cantare Drops \"Greensleeves\" with Yuki Guest Vocal",
+      "url": "https://vkchronicle.com/2026/12/quattro-cantare-drops-greensleeves-with-yuki-guest-vocal/",
+      "kind": "news",
+      "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fwww.club-zy.com%2Fs3%2Fskiyaki%2Fuploads%2Fckeditor%2Fpictures%2F904074%2Fcontent_qc.JPG&w=1080&output=jpg&q=90",
+      "caption": "Quattro Cantare Drops \"Greensleeves\" with Yuki Guest Vocal\n\nQuattro Cantare released their fourth music video for 'Greensleeves feat. Yuki,' a reimagining of the traditional English folk standard featuring guest vocals from Yuki and drums from LEVIN of La'cryma Christi. The project's first live concert at Tokyo's ReNY alpha on January 28, 2027 sold out immediately.\n\nFull story at vkchronicle.com, link in bio.\n\n#QuattroCantare #Greensleeves #visualkei #ヴィジュアル系 #vkei #jrock",
+      "status": "pending",
+      "queuedAt": "2026-12-30T19:48:42.490Z",
+      "band": null,
+      "instagram": null,
+      "slides": [
+        "https://images.weserv.nl/?url=https%3A%2F%2Fwww.club-zy.com%2Fs3%2Fskiyaki%2Fuploads%2Fckeditor%2Fpictures%2F904074%2Fcontent_qc.JPG&w=1080&output=jpg&q=90"
+      ],
+      "num": 15,
+      "messageId": 33,
+      "bot": "instagram"
+    },
+    "cdd280cc95d0": {
+      "file": "2026-12-30-badeggbox-s-battle-fever-tour-2027-unites-10-bands.md",
+      "title": "BadeggBox's Battle Fever Tour 2027 Unites 10 Bands",
+      "url": "https://vkchronicle.com/2026/12/badeggbox-s-battle-fever-tour-2027-unites-10-bands/",
+      "kind": "news",
+      "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fwww.club-zy.com%2Fs3%2Fskiyaki%2Fuploads%2Fckeditor%2Fpictures%2F901370%2Fcontent_phBF2027_Webflyer.jpg&w=1080&h=1350&fit=cover&a=attention&output=jpg&q=90",
+      "caption": "BadeggBox's Battle Fever Tour 2027 Unites 10 Bands\n\nBadeggBox announces Battle Fever Tour 2027, a cross-country tour featuring ten visual kei and alternative bands across five cities from March 6 to April 9. Each stop features rotating lineups with 怪人二十面奏, The Benjamin, and マツタケワークス headlining alongside emerging acts.\n\nFull story at vkchronicle.com, link in bio.\n\n#BadeggBox #BATTLEFEVER2027 #visualkei #ヴィジュアル系 #vkei #jrock",
+      "status": "pending",
+      "queuedAt": "2026-12-30T19:48:54.252Z",
+      "band": null,
+      "instagram": null,
+      "slides": [
+        "https://images.weserv.nl/?url=https%3A%2F%2Fwww.club-zy.com%2Fs3%2Fskiyaki%2Fuploads%2Fckeditor%2Fpictures%2F901370%2Fcontent_phBF2027_Webflyer.jpg&w=1080&h=1350&fit=cover&a=attention&output=jpg&q=90"
+      ],
+      "num": 16,
+      "messageId": 34,
+      "bot": "instagram"
     }
   },
   "offsets": {
     "main": 195339730,
     "instagram": 870373282
   },
-  "nextNum": 13
+  "nextNum": 16
 }
