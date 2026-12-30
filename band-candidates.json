@@ -1,5 +1,5 @@
 {
-  "offset": 195339736,
+  "offset": 195339738,
   "nextNum": 7,
   "candidates": {
     "zera": {
@@ -131,10 +131,12 @@
       "qid": "Q187553",
       "instagram": "takanori9nishikawa",
       "jaName": "西川貴教",
-      "status": "proposed",
+      "status": "built",
       "checked": "2026-12-30",
       "num": 6,
-      "messageId": 551
+      "messageId": 551,
+      "decided": "2026-12-30",
+      "slug": "t-m-revolution"
     },
     "azavana": {
       "name": "Azavana",
@@ -166,10 +168,12 @@
       "qid": "Q136565290",
       "instagram": null,
       "jaName": "XANVALA",
-      "status": "proposed",
+      "status": "built",
       "checked": "2026-12-30",
       "num": 7,
-      "messageId": 553
+      "messageId": 553,
+      "decided": "2026-12-30",
+      "slug": "xanvala"
     }
   }
 }
