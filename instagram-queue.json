@@ -530,7 +530,7 @@
       ],
       "instagram": null,
       "igImage": "https://raw.githubusercontent.com/tetsuakira-vk/vknewsblog/main/instagram-cards/releases-2026-12-01.jpg",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2026-12-31T09:03:28.469Z",
       "num": 19,
       "messageId": 41,
@@ -545,12 +545,19 @@
         48,
         49,
         50
-      ]
+      ],
+      "storyPictureOnly": false,
+      "collab": false,
+      "decidedAt": "2026-12-31T09:23:24.795Z",
+      "attempts": 1,
+      "mediaId": "18101294204679944",
+      "permalink": "https://www.instagram.com/p/Dhm5exhiSEv/",
+      "postedAt": "2026-12-31T09:24:16.310Z"
     }
   },
   "offsets": {
     "main": 195339730,
-    "instagram": 870373284
+    "instagram": 870373285
   },
   "nextNum": 19
 }
