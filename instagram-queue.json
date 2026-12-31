@@ -469,11 +469,29 @@
       "mediaId": "18114251798217675",
       "permalink": "https://www.instagram.com/p/DhmrszIDn4H/",
       "postedAt": "2026-12-31T07:23:49.275Z"
+    },
+    "a1650a27a741": {
+      "file": "2026-12-31-replicant-bh-lineage.md",
+      "title": "REPLICANT BH Revive BLAMHONEY's Industrial Lineage on Two-Disc 'LINEAGE'",
+      "url": "https://vkchronicle.com/2026/12/replicant-bh-lineage/",
+      "kind": "news",
+      "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Freplicantbh.com%2Fcd_set_1080.jpg&w=1080&output=jpg&q=90",
+      "caption": "REPLICANT BH Revive BLAMHONEY's Industrial Lineage on Two-Disc 'LINEAGE'\n\nREPLICANT BH, the industrial project of RYONAI from 1990s band BLAMHONEY, has released the two-disc album LINEAGE on physical media. The project carries forward BLAMHONEY's industrial and EBM sound with 24 tracks across INCLUDE MAZE and MACHINERY DEEPER.\n\nFull story at vkchronicle.com, link in bio.\n\n#REPLICANTBH #LINEAGE #BLAMHONEY #visualkei #ヴィジュアル系 #vkei #jrock",
+      "status": "pending",
+      "queuedAt": "2026-12-31T08:03:23.763Z",
+      "band": null,
+      "instagram": null,
+      "slides": [
+        "https://images.weserv.nl/?url=https%3A%2F%2Freplicantbh.com%2Fcd_set_1080.jpg&w=1080&output=jpg&q=90"
+      ],
+      "num": 18,
+      "messageId": 38,
+      "bot": "instagram"
     }
   },
   "offsets": {
     "main": 195339730,
     "instagram": 870373283
   },
-  "nextNum": 17
+  "nextNum": 18
 }
