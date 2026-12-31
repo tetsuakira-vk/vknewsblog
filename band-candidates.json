@@ -1,6 +1,6 @@
 {
   "offset": 195339738,
-  "nextNum": 7,
+  "nextNum": 8,
   "candidates": {
     "zera": {
       "name": "Zera",
@@ -163,6 +163,24 @@
       "messageId": 553,
       "decided": "2026-12-30",
       "slug": "xanvala"
+    },
+    "acme": {
+      "name": "ACME",
+      "labels": [
+        "ACME"
+      ],
+      "stories": 2,
+      "ok": true,
+      "en": "Acme (band)",
+      "ja": "アクメ (バンド)",
+      "qid": "Q85869813",
+      "instagram": "acmeofficialjp",
+      "instagramSource": "ja Wikipedia",
+      "jaName": "アクメ",
+      "status": "proposed",
+      "checked": "2026-12-31",
+      "num": 8,
+      "messageId": 564
     }
   }
 }

@@ -444,11 +444,29 @@
       "num": 16,
       "messageId": 34,
       "bot": "instagram"
+    },
+    "b3d342199561": {
+      "file": "2026-12-31-acme-drummer-hal-announces-departure-after-10-years.md",
+      "title": "ACME Drummer HAL Announces Departure After 10 Years",
+      "url": "https://vkchronicle.com/2026/12/acme-drummer-hal-announces-departure-after-10-years/",
+      "kind": "news",
+      "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fwww.club-zy.com%2Fs3%2Fskiyaki%2Fuploads%2Fckeditor%2Fpictures%2F904158%2Fcontent_HAL_of.jpeg&w=1080&h=1350&fit=cover&a=attention&output=jpg&q=90",
+      "caption": "ACME Drummer HAL Announces Departure After 10 Years\n\nACME drummer HAL announces his departure after 10 years with the band, citing the birth of his child and desire to prioritize family. The Tokyo-based metalcore group will tour as their original four-piece lineup through May, concluding with HAL's final performance at Shibuya CYCLONE.\n\nFull story at vkchronicle.com, link in bio.\n\n#ACME #SUPERHERO #visualkei #ヴィジュアル系 #vkei #jrock",
+      "status": "pending",
+      "queuedAt": "2026-12-31T03:50:23.891Z",
+      "band": null,
+      "instagram": null,
+      "slides": [
+        "https://images.weserv.nl/?url=https%3A%2F%2Fwww.club-zy.com%2Fs3%2Fskiyaki%2Fuploads%2Fckeditor%2Fpictures%2F904158%2Fcontent_HAL_of.jpeg&w=1080&h=1350&fit=cover&a=attention&output=jpg&q=90"
+      ],
+      "num": 17,
+      "messageId": 35,
+      "bot": "instagram"
     }
   },
   "offsets": {
     "main": 195339730,
     "instagram": 870373282
   },
-  "nextNum": 16
+  "nextNum": 17
 }
