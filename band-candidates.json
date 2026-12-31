@@ -1,5 +1,5 @@
 {
-  "offset": 195339738,
+  "offset": 195339739,
   "nextNum": 8,
   "candidates": {
     "zera": {
@@ -177,10 +177,12 @@
       "instagram": "acmeofficialjp",
       "instagramSource": "ja Wikipedia",
       "jaName": "アクメ",
-      "status": "proposed",
+      "status": "built",
       "checked": "2026-12-31",
       "num": 8,
-      "messageId": 564
+      "messageId": 564,
+      "decided": "2026-12-31",
+      "slug": "acme"
     }
   }
 }
