@@ -561,7 +561,7 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fnew-img.barks.jp%2Fwp-content%2Fuploads%2F2026%2F12%2F30133312%2F%25E6%2596%25B0%25E3%2582%25A2%25E3%2583%25BC%25E5%2586%2599_27main_S.jpg&w=1080&output=jpg&q=90",
       "caption": "lynch. Announce Zepp Tour 2027 with New Visual\n\nlynch. announce their 'IGNITE THE CLIMAX 2 -ZONKED ZEAL-' Zepp tour across Japan in spring 2027, expanding their campaign to larger venues following their successful 2026 live house tour. New promotional artwork reveals a bold aesthetic evolution matching the scale of the upcoming dates.\n\nFollow @lynch.staff\nFull story at vkchronicle.com, link in bio.\n\n#lynch #CLIMAX #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2026-12-31T15:48:34.978Z",
       "band": "lynch.",
       "instagram": "lynch.staff",
@@ -572,12 +572,19 @@
       "num": 20,
       "messageId": 53,
       "bot": "instagram",
-      "slideMessageId": 54
+      "slideMessageId": 54,
+      "storyPictureOnly": false,
+      "collab": false,
+      "decidedAt": "2026-12-31T16:03:26.274Z",
+      "attempts": 1,
+      "mediaId": "17907872031379081",
+      "permalink": "https://www.instagram.com/p/DhnnNf1iaqn/",
+      "postedAt": "2026-12-31T16:03:55.506Z"
     }
   },
   "offsets": {
     "main": 195339730,
-    "instagram": 870373285
+    "instagram": 870373286
   },
   "nextNum": 20
 }
