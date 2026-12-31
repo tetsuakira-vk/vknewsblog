@@ -1,6 +1,6 @@
 /**
  * fetch-popular.js
- * Queries GA4 for top posts by pageviews (last 90 days), matches each URL to
+ * Queries GA4 for top posts by engaged sessions (last 90 days), matches each URL to
  * its Jekyll post file, and writes _data/popular_posts.yml.
  * Run automatically from the pipeline, or manually: node fetch-popular.js
  */
@@ -46,8 +46,14 @@ async function fetchTopPosts(accessToken) {
       body: JSON.stringify({
         dateRanges: [{ startDate: '90daysAgo', endDate: 'today' }],
         dimensions: [{ name: 'pagePath' }],
-        metrics: [{ name: 'screenPageViews' }],
-        orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
+        // Ranked by engaged sessions (a real reader stayed 10s+, scrolled or
+        // clicked on), not raw views: crawlers that run JavaScript, like the
+        // one from Singapore since Aug 2026, inflate views without engaging
+        metrics: [{ name: 'engagedSessions' }, { name: 'screenPageViews' }],
+        orderBys: [
+          { metric: { metricName: 'engagedSessions' }, desc: true },
+          { metric: { metricName: 'screenPageViews' }, desc: true },
+        ],
         limit: 100,
         dimensionFilter: {
           filter: {
@@ -69,7 +75,8 @@ async function fetchTopPosts(accessToken) {
   const data = await res.json();
   return (data.rows || []).map(row => ({
     path: row.dimensionValues[0].value,
-    views: parseInt(row.metricValues[0].value, 10),
+    views: parseInt(row.metricValues[1].value, 10),
+    engaged: parseInt(row.metricValues[0].value, 10),
   }));
 }
 
