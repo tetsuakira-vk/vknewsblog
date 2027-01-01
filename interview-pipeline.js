@@ -28,6 +28,7 @@ import { siteRepo } from './lib/paths.js';
 import { findPostBySource } from './lib/duplicates.js';
 import { findPostImage, isBlockedImage } from './lib/images.js';
 import { proxiedImageUrl } from './lib/jekyll.js';
+import { claudeText } from './lib/claude-text.js';
 
 const SITE_REPO    = siteRepo;
 const POSTS_DIR    = `${SITE_REPO}/_posts`;
@@ -141,9 +142,10 @@ async function translateInterview(anthropic, jaTitle, jaBody, sourceName) {
   });
   const enTitle = titleMsg.content[0]?.text?.trim() || jaTitle;
 
-  const bodyMsg = await anthropic.messages.create({
+  // 12,000 Japanese characters come out at up to about 10,000 tokens of English
+  const enBody = await claudeText(anthropic, {
     model: 'claude-haiku-4-5-20251001',
-    max_tokens: 4000,
+    max_tokens: 16000,
     messages: [{
       role: 'user',
       content: `Translate this Japanese Visual Kei music interview to natural, readable English.
@@ -160,7 +162,6 @@ Interview text:
 ${truncated}`,
     }],
   });
-  const enBody = bodyMsg.content[0]?.text?.trim() || '';
   return { enTitle, enBody };
 }
 

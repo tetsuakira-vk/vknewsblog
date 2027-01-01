@@ -16,6 +16,7 @@ import { readFileSync, writeFileSync, existsSync } from 'fs';
 import path from 'path';
 import { findPostImage } from './lib/images.js';
 import { publishToJekyll, SITE_REPO_PATH, pingSitemap } from './lib/jekyll.js';
+import { claudeText } from './lib/claude-text.js';
 
 const anthropic    = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const REVIEWED_FILE = './reviewed-albums.json';
@@ -189,13 +190,11 @@ LABELS: [comma-separated: ${fmtLabel}, ${artist}, and 2-3 relevant genre/mood la
 CONTENT:
 [review body as plain paragraphs — no HTML tags]`;
 
-  const message = await anthropic.messages.create({
+  const text         = await claudeText(anthropic, {
     model:      'claude-haiku-4-5-20251001',
-    max_tokens: 1024,
+    max_tokens: 2500,
     messages:   [{ role: 'user', content: prompt }],
   });
-
-  const text         = message.content[0].text.trim();
   const titleMatch   = text.match(/^TITLE:\s*(.+)/m);
   const ratingMatch  = text.match(/^RATING:\s*(\d+)/m);
   const labelsMatch  = text.match(/^LABELS:\s*(.+)/m);

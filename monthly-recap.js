@@ -20,6 +20,7 @@ import { readFileSync, existsSync, readdirSync } from 'fs';
 import path from 'path';
 import { publishToJekyll, SITE_REPO_PATH, SITE_BASE_URL } from './lib/jekyll.js';
 import { isBlockedImage, originalImageUrl } from './lib/images.js';
+import { claudeText } from './lib/claude-text.js';
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const RECENT_POSTS_FILE = './recent-posts.json';
@@ -103,13 +104,13 @@ Return ONLY raw HTML using: <h2>, <h3>, <p>, <ul>, <li>, <strong>, <em>, <a href
 No wrappers. No markdown. No code fences.
 Where you reference a story title, wrap it in a link using its URL from the list above.`;
 
-  const msg = await anthropic.messages.create({
+  // Every story link is a full URL, so 500 words of HTML needs far more
+  // than 500 words' worth of tokens
+  return claudeText(anthropic, {
     model: 'claude-haiku-4-5-20251001',
-    max_tokens: 1500,
+    max_tokens: 6000,
     messages: [{ role: 'user', content: prompt }],
   });
-
-  return msg.content[0].text.trim();
 }
 
 // ─── Build final content ──────────────────────────────────────────────────────

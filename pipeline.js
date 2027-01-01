@@ -21,6 +21,7 @@ import { findPostImage, isBlockedImage, isImageAccessible, loadUsedImages, norma
 import { findDuplicateStory, findPostBySource, isInterview } from './lib/duplicates.js';
 import { siteRepo } from './lib/paths.js';
 import { loadBands } from './lib/bands.js';
+import { claudeText, stripTrailingFields } from './lib/claude-text.js';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -473,13 +474,12 @@ LABELS: [comma-separated labels]
 CONTENT:
 [post body]`;
 
-  const message = await anthropic.messages.create({
+  // Image links from some sites run to hundreds of characters, so leave room
+  const text = await claudeText(anthropic, {
     model: 'claude-haiku-4-5-20251001',
-    max_tokens: 1024,
+    max_tokens: 3000,
     messages: [{ role: 'user', content: prompt }],
   });
-
-  const text = message.content[0].text.trim();
 
   if (text.startsWith('NOT_VK')) return null;
 
@@ -495,7 +495,7 @@ CONTENT:
   return {
     title: titleMatch[1].trim(),
     labels: [...new Set(['Visual Kei', ...(labelsMatch ? labelsMatch[1].split(',').map(l => l.trim()) : ['News'])])],
-    content: contentMatch[1].trim(),
+    content: stripTrailingFields(contentMatch[1]),
   };
 }
 

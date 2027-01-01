@@ -14,6 +14,7 @@ import 'dotenv/config';
 import Anthropic from '@anthropic-ai/sdk';
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { publishToJekyll, pingSitemap } from './lib/jekyll.js';
+import { claudeText } from './lib/claude-text.js';
 
 const anthropic     = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const REVIEWED_FILE = './reviewed-albums.json';
@@ -175,13 +176,11 @@ LABELS: [comma-separated: Classic Albums, Album Review, ${artist}, and 2-3 genre
 CONTENT:
 [review body as plain paragraphs — no HTML tags]`;
 
-  const message = await anthropic.messages.create({
+  const text         = await claudeText(anthropic, {
     model:      'claude-haiku-4-5-20251001',
-    max_tokens: 1536,
+    max_tokens: 3000,
     messages:   [{ role: 'user', content: prompt }],
   });
-
-  const text         = message.content[0].text.trim();
   const titleMatch   = text.match(/^TITLE:\s*(.+)/m);
   const ratingMatch  = text.match(/^RATING:\s*(\d+)/m);
   const labelsMatch  = text.match(/^LABELS:\s*(.+)/m);

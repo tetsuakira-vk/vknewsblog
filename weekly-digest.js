@@ -14,6 +14,7 @@ import { readFileSync, existsSync, readdirSync } from 'fs';
 import path from 'path';
 import { publishToJekyll, pingSitemap, SITE_REPO_PATH } from './lib/jekyll.js';
 import { isBlockedImage } from './lib/images.js';
+import { claudeText } from './lib/claude-text.js';
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const RECENT_POSTS_FILE = './recent-posts.json';
@@ -71,13 +72,11 @@ TITLE: [title]
 CONTENT:
 [digest body as plain paragraphs — no HTML tags]`;
 
-  const message = await anthropic.messages.create({
+  const text = await claudeText(anthropic, {
     model: 'claude-haiku-4-5-20251001',
-    max_tokens: 1024,
+    max_tokens: 2500,
     messages: [{ role: 'user', content: prompt }],
   });
-
-  const text = message.content[0].text.trim();
   const titleMatch   = text.match(/^TITLE:\s*(.+)/m);
   const contentMatch = text.match(/^CONTENT:\n([\s\S]+)/m);
 
