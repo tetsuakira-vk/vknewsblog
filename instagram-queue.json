@@ -612,7 +612,7 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fnew-img.barks.jp%2Fwp-content%2Fuploads%2F2026%2F12%2F31151133%2F000-121.jpg&w=1080&output=jpg&q=90",
       "caption": "Psycho le Cému Announce \"PSYCHO QUEST\" 30th Anniversary Project\n\nPsycho le Cému announces PSYCHO QUEST, a three-year 30th anniversary project running from 2027 to 2029, featuring birthday quest events, a nationwide tour across all 47 prefectures, and culminating in their first-ever Budokan performance.\n\nFull story at vkchronicle.com, link in bio.\n\n#PsycholeCému #PSYCHOQUEST #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2027-01-01T03:48:26.452Z",
       "band": "Psycho le Cému",
       "instagram": null,
@@ -621,7 +621,14 @@
       ],
       "num": 22,
       "messageId": 58,
-      "bot": "instagram"
+      "bot": "instagram",
+      "storyPictureOnly": false,
+      "collab": false,
+      "decidedAt": "2027-01-01T08:03:21.223Z",
+      "attempts": 1,
+      "mediaId": "18425904235093563",
+      "permalink": "https://www.instagram.com/p/DhpVCYzGof6/",
+      "postedAt": "2027-01-01T08:03:36.562Z"
     },
     "7db5fcedcebe": {
       "file": "2027-01-01-zeke-deux-officially-welcome-kasumi-as-new-bassist.md",
@@ -630,7 +637,7 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fis1-ssl.mzstatic.com%2Fimage%2Fthumb%2FMusic221%2Fv4%2Fff%2F9b%2F19%2Fff9b19f9-e0c6-0779-200c-894506282bd0%2F15249100_fixed.jpg%2F600x600bb.jpg&w=1080&output=jpg&q=90",
       "caption": "Zeke Deux Officially Welcome kasumi as New Bassist\n\nZeke Deux officially welcomed kasumi as their new bassist on January 1st, 2027, following a support period that began in December 2026. The Tokyo Visual Kei band's lineup is now complete with kasumi joining vocalist Kakeru, guitarist Haruka, guitarist 渚月, and drummer TOSSY.\n\nFull story at vkchronicle.com, link in bio.\n\n#Zekedeux #kasumi #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2027-01-01T03:48:28.640Z",
       "band": null,
       "instagram": null,
@@ -639,7 +646,14 @@
       ],
       "num": 23,
       "messageId": 59,
-      "bot": "instagram"
+      "bot": "instagram",
+      "storyPictureOnly": false,
+      "collab": false,
+      "decidedAt": "2027-01-01T08:03:21.523Z",
+      "attempts": 1,
+      "mediaId": "17954355552360112",
+      "permalink": "https://www.instagram.com/p/DhpVEWKGhtM/",
+      "postedAt": "2027-01-01T08:03:51.263Z"
     },
     "079918faad87": {
       "file": "2027-01-01-the-thirteen-announce-new-album-omen-666-spring-tour.md",
@@ -662,7 +676,7 @@
   },
   "offsets": {
     "main": 195339730,
-    "instagram": 870373286
+    "instagram": 870373288
   },
   "nextNum": 24
 }
