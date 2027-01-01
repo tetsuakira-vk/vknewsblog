@@ -712,11 +712,29 @@
       "file": "2027-01-01-l-arc-en-ciel-true-1996-classic-album-review.md",
       "title": "L'Arc~en~Ciel – TRUE (1996): Classic Album Review",
       "status": "not-eligible"
+    },
+    "2b351be889fa": {
+      "file": "2027-01-01-straight-angeli-announce-major-label-debut-ep-for-april-2027.md",
+      "title": "Straight Angeli Announce Major Label Debut EP for April 2027",
+      "url": "https://vkchronicle.com/2027/01/straight-angeli-announce-major-label-debut-ep-for-april-2027/",
+      "kind": "news",
+      "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fnew-img.barks.jp%2Fwp-content%2Fuploads%2F2026%2F12%2F09190546%2FSA_%25E3%2582%25A2%25E3%2583%25BC%25E5%2586%2599_0909_srgb.jpg&w=1080&output=jpg&q=90",
+      "caption": "Straight Angeli Announce Major Label Debut EP for April 2027\n\nStraight Angeli announced their major label debut EP arriving April 28, 2027 via Universal Music and A-Sketch Lab. The band is launching a release event tour across Japan starting January 30th and released the anime ending theme 'First Love Distortion' on January 20th.\n\nFull story at vkchronicle.com, link in bio.\n\n#StraightAngeli #FirstLoveDistortion #visualkei #ヴィジュアル系 #vkei #jrock",
+      "status": "pending",
+      "queuedAt": "2027-01-01T18:48:24.719Z",
+      "band": null,
+      "instagram": null,
+      "slides": [
+        "https://images.weserv.nl/?url=https%3A%2F%2Fnew-img.barks.jp%2Fwp-content%2Fuploads%2F2026%2F12%2F09190546%2FSA_%25E3%2582%25A2%25E3%2583%25BC%25E5%2586%2599_0909_srgb.jpg&w=1080&output=jpg&q=90"
+      ],
+      "num": 26,
+      "messageId": 68,
+      "bot": "instagram"
     }
   },
   "offsets": {
     "main": 195339730,
     "instagram": 870373289
   },
-  "nextNum": 25
+  "nextNum": 26
 }

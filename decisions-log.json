@@ -1,14 +1,74 @@
 [
  {
   "id": "https://gekirock.com/news/2026/12/sakura_yoshida_solo_works.php",
-  "at": "2027-01-01T16:43:27.464Z",
+  "at": "2027-01-01T18:44:24.014Z",
   "first": "2027-01-01T16:43:27.464Z",
   "source": "gekirock.com",
   "title": "HAGANEのギタリスト Sakura、“Sakura Yoshida Solo Works”始動！ソロ作品来春リリース決定！東名阪ワンマン・ツアー開催も発表！",
   "link": "https://gekirock.com/news/2026/12/sakura_yoshida_solo_works.php",
   "published": "2026-12-28T12:00:00.000Z",
-  "decision": "filtered",
-  "reason": "no visual kei band or keyword in the title or summary"
+  "decision": "not_vk",
+  "reason": "AI: guitarist solo project with no Visual Kei aesthetic or positioning"
+ },
+ {
+  "id": "https://gekirock.com/news/2027/01/z_clear_new_cd.php",
+  "at": "2027-01-01T18:44:15.246Z",
+  "first": "2027-01-01T16:43:27.464Z",
+  "source": "gekirock.com",
+  "title": "Z CLEAR、最新曲「反抗期」会場限定CDとして1/7リリース決定！",
+  "link": "https://gekirock.com/news/2027/01/z_clear_new_cd.php",
+  "published": "2027-01-01T11:00:00.000Z",
+  "decision": "duplicate",
+  "reason": "same story as a recent post",
+  "post": "2027-01-01-z-clear-release-ahead-of-tour-grand-final.md",
+  "written": "Z CLEAR Release \"反抗期\" as Venue-Limited CD on 1/7"
+ },
+ {
+  "id": "https://gekirock.com/news/2027/01/zeke_deux_brilliant_wind.php",
+  "at": "2027-01-01T18:44:04.072Z",
+  "first": "2027-01-01T16:43:27.464Z",
+  "source": "gekirock.com",
+  "title": "Zeke Deux、新ベーシスト kasumi加入！限定100枚の最新CD『Brilliant Wind』1/15リリース決定！",
+  "link": "https://gekirock.com/news/2027/01/zeke_deux_brilliant_wind.php",
+  "published": "2027-01-01T12:00:00.000Z",
+  "decision": "duplicate",
+  "reason": "same story as a recent post",
+  "post": "2027-01-01-zeke-deux-officially-welcome-kasumi-as-new-bassist.md",
+  "written": "Zeke Deux Welcome kasumi as Official Bassist; \"Brilliant Wind\" CD Due January 15"
+ },
+ {
+  "id": "https://barks.jp/news/1113124",
+  "at": "2027-01-01T18:43:48.640Z",
+  "first": "2027-01-01T16:43:27.457Z",
+  "source": "barks.jp",
+  "title": "Straight Angeli、メジャー1st EPリリース決定",
+  "link": "https://barks.jp/news/1113124",
+  "published": "2027-01-01T11:00:00.000Z",
+  "decision": "published",
+  "post": "https://vkchronicle.com/2027/01/straight-angeli-announce-major-label-debut-ep-for-april-2027/",
+  "written": "Straight Angeli Announce Major Label Debut EP for April 2027"
+ },
+ {
+  "id": "http://aramajapan.com/?p=70872",
+  "at": "2027-01-01T18:43:26.648Z",
+  "first": "2027-01-01T16:43:27.463Z",
+  "source": "aramajapan.com",
+  "title": "ALSDEAD Makes Their Return As AIIS",
+  "link": "https://aramajapan.com/news/music/alsdead-makes-their-return-as-aiis/70872/",
+  "published": "2017-02-11T00:03:53.000Z",
+  "decision": "too_old",
+  "reason": "older than 30 days"
+ },
+ {
+  "id": "https://jpurecords.com/blogs/news/japanese-rock-band-wendy-conclude-uk-tour-with-new-single-rock-my-heart",
+  "at": "2027-01-01T18:43:26.635Z",
+  "first": "2027-01-01T16:43:27.462Z",
+  "source": "jpurecords.com",
+  "title": "Japanese Rock Band WENDY Conclude UK Tour with New Single ‘Rock my heart’",
+  "link": "https://jpurecords.com/blogs/news/japanese-rock-band-wendy-conclude-uk-tour-with-new-single-rock-my-heart",
+  "published": "2025-11-25T12:54:41.000Z",
+  "decision": "too_old",
+  "reason": "older than 30 days"
  },
  {
   "id": "https://gekirock.com/news/2026/12/foo_fighters_merch_reservation_start.php",
@@ -121,28 +181,6 @@
   "reason": "no visual kei band or keyword in the title or summary"
  },
  {
-  "id": "https://gekirock.com/news/2027/01/z_clear_new_cd.php",
-  "at": "2027-01-01T16:43:27.464Z",
-  "first": "2027-01-01T16:43:27.464Z",
-  "source": "gekirock.com",
-  "title": "Z CLEAR、最新曲「反抗期」会場限定CDとして1/7リリース決定！",
-  "link": "https://gekirock.com/news/2027/01/z_clear_new_cd.php",
-  "published": "2027-01-01T11:00:00.000Z",
-  "decision": "filtered",
-  "reason": "no visual kei band or keyword in the title or summary"
- },
- {
-  "id": "https://gekirock.com/news/2027/01/zeke_deux_brilliant_wind.php",
-  "at": "2027-01-01T16:43:27.464Z",
-  "first": "2027-01-01T16:43:27.464Z",
-  "source": "gekirock.com",
-  "title": "Zeke Deux、新ベーシスト kasumi加入！限定100枚の最新CD『Brilliant Wind』1/15リリース決定！",
-  "link": "https://gekirock.com/news/2027/01/zeke_deux_brilliant_wind.php",
-  "published": "2027-01-01T12:00:00.000Z",
-  "decision": "filtered",
-  "reason": "no visual kei band or keyword in the title or summary"
- },
- {
   "id": "https://www.jpopgo.co.uk/?p=18312",
   "at": "2027-01-01T16:43:27.464Z",
   "first": "2027-01-01T16:43:27.464Z",
@@ -238,17 +276,6 @@
   "title": "ECHOES OF HOPE Marks 15th Anniversary of the Great East Japan Earthquake",
   "link": "https://www.jpopgo.co.uk/echoes-of-hope-marks-15th-anniversary-of-the-great-east-japan-earthquake/",
   "published": "2026-02-10T22:07:32.000Z",
-  "decision": "filtered",
-  "reason": "no visual kei band or keyword in the title or summary"
- },
- {
-  "id": "http://aramajapan.com/?p=70872",
-  "at": "2027-01-01T16:43:27.463Z",
-  "first": "2027-01-01T16:43:27.463Z",
-  "source": "aramajapan.com",
-  "title": "ALSDEAD Makes Their Return As AIIS",
-  "link": "https://aramajapan.com/news/music/alsdead-makes-their-return-as-aiis/70872/",
-  "published": "2017-02-11T00:03:53.000Z",
   "decision": "filtered",
   "reason": "no visual kei band or keyword in the title or summary"
  },
@@ -414,17 +441,6 @@
   "title": "ExWHYZ Announces First Overseas Tour: \"ExWHYZ in the UK Tour\"",
   "link": "https://jpurecords.com/blogs/news/exwhyz-announces-first-overseas-tour-exwhyz-in-the-uk-tour-2026",
   "published": "2025-11-19T18:49:43.000Z",
-  "decision": "filtered",
-  "reason": "no visual kei band or keyword in the title or summary"
- },
- {
-  "id": "https://jpurecords.com/blogs/news/japanese-rock-band-wendy-conclude-uk-tour-with-new-single-rock-my-heart",
-  "at": "2027-01-01T16:43:27.462Z",
-  "first": "2027-01-01T16:43:27.462Z",
-  "source": "jpurecords.com",
-  "title": "Japanese Rock Band WENDY Conclude UK Tour with New Single ‘Rock my heart’",
-  "link": "https://jpurecords.com/blogs/news/japanese-rock-band-wendy-conclude-uk-tour-with-new-single-rock-my-heart",
-  "published": "2025-11-25T12:54:41.000Z",
   "decision": "filtered",
   "reason": "no visual kei band or keyword in the title or summary"
  },
@@ -655,17 +671,6 @@
   "source": "barks.jp",
   "title": "Wienners、元旦に贈る“めでたい”ナンバー「来光」本日配信＆MV公開",
   "link": "https://barks.jp/news/1113252",
-  "published": "2027-01-01T11:00:00.000Z",
-  "decision": "filtered",
-  "reason": "no visual kei band or keyword in the title or summary"
- },
- {
-  "id": "https://barks.jp/news/1113124",
-  "at": "2027-01-01T16:43:27.457Z",
-  "first": "2027-01-01T16:43:27.457Z",
-  "source": "barks.jp",
-  "title": "Straight Angeli、メジャー1st EPリリース決定",
-  "link": "https://barks.jp/news/1113124",
   "published": "2027-01-01T11:00:00.000Z",
   "decision": "filtered",
   "reason": "no visual kei band or keyword in the title or summary"
