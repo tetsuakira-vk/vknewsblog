@@ -9,6 +9,10 @@
  *   node monthly-recap.js             — auto-detects last month
  *   node monthly-recap.js --dry-run   — print post to console, don't publish
  *   node monthly-recap.js --force     — run even if today is not the 1st
+ *   node monthly-recap.js --month 2026-11 --rewrite
+ *                                     — write that month's post again in its
+ *                                       existing file (same date, address and
+ *                                       picture); doesn't commit or push
  *
  * Cron (1st of each month, 9am):
  *   0 9 1 * * cd /Users/robertnelson/vknewsblog && /usr/local/bin/node monthly-recap.js >> /tmp/vknews.log 2>&1
@@ -16,7 +20,7 @@
 
 import 'dotenv/config';
 import Anthropic from '@anthropic-ai/sdk';
-import { readFileSync, existsSync, readdirSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'fs';
 import path from 'path';
 import { publishToJekyll, SITE_REPO_PATH, SITE_BASE_URL } from './lib/jekyll.js';
 import { isBlockedImage, originalImageUrl } from './lib/images.js';
@@ -27,6 +31,7 @@ const RECENT_POSTS_FILE = './recent-posts.json';
 
 const DRY_RUN = process.argv.includes('--dry-run');
 const FORCE   = process.argv.includes('--force');
+const REWRITE = process.argv.includes('--rewrite');
 
 // ─── Date helpers ─────────────────────────────────────────────────────────────
 
@@ -113,6 +118,19 @@ Where you reference a story title, wrap it in a link using its URL from the list
   });
 }
 
+// The model sometimes "finishes" a web address that was cut short at 60
+// characters. Point any link that isn't one of the month's posts back at the
+// post it starts like; take the link off if none does.
+function fixLinks(html, posts) {
+  const urls = new Set(posts.map(p => p.url));
+  return html.replace(/<a href="([^"]*)">([\s\S]*?)<\/a>/g, (all, href, text) => {
+    if (urls.has(href) || !href.startsWith(SITE_BASE_URL)) return all;
+    const stem = href.replace(/\/$/, '');
+    const match = posts.find(p => stem.startsWith(p.url.replace(/-?\/$/, '')));
+    return match ? `<a href="${match.url}">${text}</a>` : text;
+  });
+}
+
 // ─── Build final content ──────────────────────────────────────────────────────
 
 function buildPostContent(bodyHtml, posts, month) {
@@ -148,9 +166,20 @@ async function main() {
     return;
   }
 
-  const bodyHtml = await generateRecap(posts, month);
+  const bodyHtml = fixLinks(await generateRecap(posts, month), posts);
   const content  = buildPostContent(bodyHtml, posts, month);
   const title    = `Visual Kei ${month}: Month in Review`;
+  if (REWRITE) {
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+    const dir = path.join(SITE_REPO_PATH, '_posts');
+    const file = readdirSync(dir).find(f => f.slice(11).startsWith(slug));
+    if (!file) { console.log(`  → No "${title}" on the site to rewrite.`); return; }
+    const old = readFileSync(path.join(dir, file), 'utf8');
+    const frontMatter = old.match(/^---\n[\s\S]*?\n---\n/)[0];
+    writeFileSync(path.join(dir, file), `${frontMatter}\n${content}\n`);
+    console.log(`  ✓ Rewrote ${file} (not committed)`);
+    return;
+  }
   if (alreadyPosted(title)) { console.log(`  → "${title}" is already on the site. Skipping.`); return; }
 
   if (DRY_RUN) {
