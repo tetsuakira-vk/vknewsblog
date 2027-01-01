@@ -99,6 +99,7 @@ const NON_VK_BANDS = [
   'granrodeo',
   'high and mighty color',
   'sairui no ame',
+  'straight angeli', // girl band, anime tie-ins (let through by mistake 1 Jan 2027)
   'cynhn',
 ];
 
@@ -272,11 +273,13 @@ function vkMatchers() {
   return VK_MATCHERS;
 }
 
-// vkdb.jp's directory has thousands of names, many of them ordinary words
-// (HERO, heart, GHOST, サリー), so they are held to stricter rules:
-// - a one-word Latin or katakana name counts only at the start of the title
-//   (after a 【tag】 or opening quote), where headlines put the band, and a
-//   Latin one only spelled exactly as vkdb does;
+// vkdb.jp's directory has thousands of names, many of them ordinary words or
+// places (HERO, GHOST, サリー, 北海道), so they are held to stricter rules:
+// - they are only looked for in the title, never the summary;
+// - a name of two or more Latin words ("Zeke Deux") can be anywhere in the title;
+// - any other name counts only at the start of the title (after a 【tag】 or
+//   opening quote), where headlines put the band, and a one-word Latin name
+//   only spelled exactly as vkdb does;
 // - names under 3 letters, and one-off session bands, are left out.
 // Anything that gets through still goes to the AI check, which has the last word.
 const KATAKANA = /^[\u30a0-\u30ffー・]+$/;
@@ -296,13 +299,16 @@ function vkdbMatchers(known) {
         const re = new RegExp(`${TITLE_START}${esc(name)}(?![A-Za-z0-9])`);
         out.push({ re, titleOnly: true, exactCase: true });
       } else {
-        out.push({ re: new RegExp(`(?<![a-z0-9])${esc(lower)}(?![a-z0-9])`), titleOnly: false });
+        const re = /[a-z0-9]\s+[a-z0-9]/.test(lower)
+          ? new RegExp(`(?<![a-z0-9])${esc(lower)}(?![a-z0-9])`)
+          : new RegExp(`${TITLE_START}${esc(lower)}(?![a-z0-9])`);
+        out.push({ re, titleOnly: true });
       }
     } else if (KATAKANA.test(name)) {
       if (name.length < 3) continue;
       out.push({ re: new RegExp(`${TITLE_START}${esc(name)}(?![\u30a0-\u30ffー])`), titleOnly: true });
     } else if (name.length >= 3) {
-      out.push({ re: { test: t => t.includes(lower) }, titleOnly: false });
+      out.push({ re: new RegExp(`${TITLE_START}${esc(lower)}`), titleOnly: true });
     }
   }
   return out;
