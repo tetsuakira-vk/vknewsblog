@@ -183,6 +183,12 @@
       "messageId": 564,
       "decided": "2026-12-31",
       "slug": "acme"
+    },
+    "bandchanges": {
+      "name": "Band Changes",
+      "status": "rejected",
+      "reason": "no Wikipedia article",
+      "checked": "2027-01-01"
     }
   }
 }

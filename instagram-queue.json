@@ -580,11 +580,35 @@
       "mediaId": "17907872031379081",
       "permalink": "https://www.instagram.com/p/DhnnNf1iaqn/",
       "postedAt": "2026-12-31T16:03:55.506Z"
+    },
+    "3ddf0580a52c": {
+      "file": "2027-01-01-dazzlingbad-bassist-ayaha-announces-departure.md",
+      "title": "DazzlingBAD Bassist AYAHA Announces Departure",
+      "url": "https://vkchronicle.com/2027/01/dazzlingbad-bassist-ayaha-announces-departure/",
+      "kind": "news",
+      "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fis1-ssl.mzstatic.com%2Fimage%2Fthumb%2FMusic126%2Fv4%2F44%2F29%2F4a%2F44294a25-b262-e1db-5d12-28cc2fdabe79%2F3617221734637_cover.jpg%2F600x600bb.jpg&w=1080&output=jpg&q=90",
+      "caption": "DazzlingBAD Bassist AYAHA Announces Departure\n\nDazzlingBAD bassist AYAHA has announced his departure from the Tokyo-based visual kei band, effective February 9, 2027. AYAHA joined the group in September 2021 and contributed nearly six years to their sound. The band will continue as a four-piece while exploring options for their next chapter.\n\nFull story at vkchronicle.com, link in bio.\n\n#DazzlingBAD #visualkei #ヴィジュアル系 #vkei #jrock",
+      "status": "pending",
+      "queuedAt": "2027-01-01T01:48:26.091Z",
+      "band": null,
+      "instagram": null,
+      "slides": [
+        "https://images.weserv.nl/?url=https%3A%2F%2Fis1-ssl.mzstatic.com%2Fimage%2Fthumb%2FMusic126%2Fv4%2F44%2F29%2F4a%2F44294a25-b262-e1db-5d12-28cc2fdabe79%2F3617221734637_cover.jpg%2F600x600bb.jpg&w=1080&output=jpg&q=90"
+      ],
+      "num": 21,
+      "messageId": 57,
+      "bot": "instagram"
+    },
+    "6003fc2fb2a0": {
+      "file": "2027-01-01-returns-for-21st-anniversary-one-day-reunion-show.md",
+      "title": "ポワトリン Returns for 21st Anniversary One-Day Reunion Show",
+      "kind": "news",
+      "status": "no-image"
     }
   },
   "offsets": {
     "main": 195339730,
     "instagram": 870373286
   },
-  "nextNum": 20
+  "nextNum": 21
 }
