@@ -21,6 +21,7 @@ import { findPostImage, isBlockedImage, isImageAccessible, loadUsedImages, norma
 import { findDuplicateStory, findPostBySource, isInterview } from './lib/duplicates.js';
 import { siteRepo } from './lib/paths.js';
 import { loadBands } from './lib/bands.js';
+import { loadVkdbBands, refreshVkdbBands } from './lib/vkdb-bands.js';
 import { claudeText, stripTrailingFields } from './lib/claude-text.js';
 import { logDecision, saveDecisions } from './lib/decisions.js';
 
@@ -130,7 +131,10 @@ const VK_KEYWORDS = [
   'hanabie', 'onmyo-za', 'onmyoza', 'd=out', 'dout', 'la:sadies',
   'miyavi', 'yoshiki', 'teru', 'sugizo', 'inoran',
   '甘い暴力', 'amai bouryoku',
+  'alsdead', 'aiis', 'zeke deux',
 ];
+// Most band names now come from vkdb.jp's directory (lib/vkdb-bands.js) and the
+// band pages on the site; this list is only for ones missing from both.
 
 // ─── Reviewed albums (for internal linking) ──────────────────────────────────
 
@@ -264,13 +268,49 @@ function vkMatchers() {
   let bandNames = [];
   try { bandNames = loadBands().flatMap(b => [b.name, ...b.aliases]); } catch { /* no site checkout */ }
   const words = [...new Set([...VK_KEYWORDS, ...bandNames].map(w => norm(w).trim()).filter(w => w.length >= 2))];
-  VK_MATCHERS = words.map(matcher);
+  VK_MATCHERS = [...words.map(matcher), ...vkdbMatchers(new Set(words))];
   return VK_MATCHERS;
+}
+
+// vkdb.jp's directory has thousands of names, many of them ordinary words
+// (HERO, heart, GHOST, サリー), so they are held to stricter rules:
+// - a one-word Latin or katakana name counts only at the start of the title
+//   (after a 【tag】 or opening quote), where headlines put the band, and a
+//   Latin one only spelled exactly as vkdb does;
+// - names under 3 letters, and one-off session bands, are left out.
+// Anything that gets through still goes to the AI check, which has the last word.
+const KATAKANA = /^[\u30a0-\u30ffー・]+$/;
+const TITLE_START = '^(?:【[^】]*】)?[\\s"\'“‘「『\\[(]*';
+function vkdbMatchers(known) {
+  let bands = [];
+  try { bands = loadVkdbBands(); } catch { /* no list yet */ }
+  const out = [];
+  for (const b of bands) {
+    if (b.type === 'session') continue;
+    const name = String(b.name || '').replace(/[’‘`´]/g, "'").trim();
+    const lower = norm(name);
+    if (!name || known.has(lower)) continue;
+    if (/^[\x00-\x7f]+$/.test(name)) {
+      if (lower.replace(/[^a-z0-9]/g, '').length < 3) continue;
+      if (/^[A-Za-z]+$/.test(name)) {
+        const re = new RegExp(`${TITLE_START}${esc(name)}(?![A-Za-z0-9])`);
+        out.push({ re, titleOnly: true, exactCase: true });
+      } else {
+        out.push({ re: new RegExp(`(?<![a-z0-9])${esc(lower)}(?![a-z0-9])`), titleOnly: false });
+      }
+    } else if (KATAKANA.test(name)) {
+      if (name.length < 3) continue;
+      out.push({ re: new RegExp(`${TITLE_START}${esc(name)}(?![\u30a0-\u30ffー])`), titleOnly: true });
+    } else if (name.length >= 3) {
+      out.push({ re: { test: t => t.includes(lower) }, titleOnly: false });
+    }
+  }
+  return out;
 }
 const NON_VK_MATCHERS = NON_VK_BANDS.map(matcher);
 const hits = (matchers, title, snippet) => {
   const t = norm(title), all = `${t} ${norm(snippet)}`;
-  return matchers.some(m => m.re.test(m.titleOnly ? t : all));
+  return matchers.some(m => m.re.test(m.exactCase ? String(title || '') : m.titleOnly ? t : all));
 };
 
 function hasVKKeyword(title = '', snippet = '') {
@@ -787,6 +827,7 @@ async function main() {
     console.log(`→ ${feed.items.length} total items from ${successCount}/${RSS_FEEDS.length} feeds`);
   }
 
+  await refreshVkdbBands();
   const vkdbItems = await fetchVKDBNewsItems();
   const clubZyItems = await fetchClubZyNewsItems();
   feed.items = [...feed.items, ...vkdbItems, ...clubZyItems];
