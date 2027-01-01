@@ -22,6 +22,7 @@ import { findDuplicateStory, findPostBySource, isInterview } from './lib/duplica
 import { siteRepo } from './lib/paths.js';
 import { loadBands } from './lib/bands.js';
 import { claudeText, stripTrailingFields } from './lib/claude-text.js';
+import { logDecision, saveDecisions } from './lib/decisions.js';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -280,16 +281,17 @@ function isNonVKBand(title = '', snippet = '') {
   return hits(NON_VK_MATCHERS, title, snippet);
 }
 
-function isVKContent(item) {
+// Why a story is turned away before the AI sees it, or null to let it through
+function notVKReason(item) {
   const snippet = item.contentSnippet || '';
   // Blocklist check first — known non-VK bands always rejected, regardless of source
-  if (isNonVKBand(item.title, snippet)) return false;
+  if (isNonVKBand(item.title, snippet)) return 'names a band on the not-visual-kei list';
   // vk.gy self-promotion (playlists, roundups) — not news, skip
-  if (isVKGYSelfPromo(item.link, item.title)) return false;
-  if (isVKDedicatedSource(item.link)) return true;
+  if (isVKGYSelfPromo(item.link, item.title)) return 'vk.gy promoting itself';
+  if (isVKDedicatedSource(item.link)) return null;
   // For general sources: only check title + short snippet, NOT full article body.
   // Checking full body causes false positives (e.g. non-VK article that mentions a VK band in passing).
-  return hasVKKeyword(item.title, snippet);
+  return hasVKKeyword(item.title, snippet) ? null : 'no visual kei band or keyword in the title or summary';
 }
 
 // The interview script reads the same Barks V-ROCK interviews
@@ -424,7 +426,7 @@ async function enrichWithClaude(anthropic, item, rawContent, knownVKSource = fal
     : `1. Determine if this article is about Visual Kei.
    Visual Kei is a Japanese rock movement defined by theatrical makeup, elaborate costumes, and androgynous aesthetics — think Dir En Grey, the GazettE, Buck-Tick, Malice Mizer, LUNA SEA, X Japan, Alice Nine, Versailles, DIAURA, KIZU, Nightmare, An Cafe, etc.
 
-   Respond with only: NOT_VK if the article is about ANY of the following:
+   Respond with only NOT_VK, then a colon and a few words saying why (e.g. "NOT_VK: idol group"), if the article is about ANY of the following:
    - Mainstream J-rock that is NOT Visual Kei: ONE OK ROCK, RADWIMPS, The Back Horn, Cloudy, The Oral Cigarettes, Mrs. GREEN APPLE, King Gnu, Official HIGE DANdism, YOASOBI, Eve, Kenshi Yonezu, Aimer, LiSA, amazarashi, Asian Kung-Fu Generation, BUMP OF CHICKEN, MAN WITH A MISSION, The Pillows, Ellegarden, Maximum the Hormone, My First Story, Tricot, Kana-Boon, Blue Encount, Sakanaction, FLOW, GRANRODEO, High and Mighty Color
    - Idol-adjacent acts even if they have visual elements: BABYMETAL, Band-MAID, LOVEBITES, Wagakki Band, Golden Bomber, Silent Siren, SCANDAL
    - J-pop artists, even if they have a VK background or roots (e.g. solo work by former VK members that is clearly pop)
@@ -481,7 +483,7 @@ CONTENT:
     messages: [{ role: 'user', content: prompt }],
   });
 
-  if (text.startsWith('NOT_VK')) return null;
+  if (text.startsWith('NOT_VK')) return { notVK: text.slice(6).replace(/^[\s:—-]+/, '').split('\n')[0].slice(0, 120) || null };
 
   const titleMatch = text.match(/^TITLE:\s*(.+)/m);
   const labelsMatch = text.match(/^LABELS:\s*(.+)/m);
@@ -489,7 +491,7 @@ CONTENT:
 
   if (!titleMatch || !contentMatch) {
     console.warn('  → Unexpected response format, skipping');
-    return null;
+    return { notVK: null, unusable: true };
   }
 
   return {
@@ -798,10 +800,12 @@ async function main() {
     if (TEST_VKDB) return item.link && item.link.includes('vkdb.jp');
     if (TEST_CLUBZY) return item.link && item.link.includes('club-zy.com');
     if (posted.has(id)) return false;
-    if (!isVKContent(item)) return false;
+    const reason = notVKReason(item);
+    if (reason) { logDecision(item, 'filtered', { reason }); return false; }
     const pubDate = new Date(item.pubDate || item.isoDate || '');
     if (!isNaN(pubDate.getTime()) && pubDate < cutoff) {
       posted.add(id); // mark old items as seen so we don't recheck them
+      logDecision(item, 'too_old', { reason: `older than ${MAX_ITEM_AGE_DAYS} days` });
       return false;
     }
     return true;
@@ -810,6 +814,7 @@ async function main() {
 
   if (candidates.length === 0) {
     console.log('Nothing new to post.');
+    saveDecisions();
     return;
   }
 
@@ -819,6 +824,9 @@ async function main() {
   for (const item of candidates) {
     if (postedCount >= maxPosts) {
       console.log(`Reached max posts per run (${maxPosts}). Stopping.`);
+      for (const rest of candidates.slice(candidates.indexOf(item))) {
+        logDecision(rest, 'waiting', { reason: `${maxPosts} posts a run already made; next run` });
+      }
       break;
     }
 
@@ -828,6 +836,7 @@ async function main() {
     // interview-pipeline.js publishes these in full
     if (isBarksInterview(item)) {
       console.log('  → Left for the interview script');
+      logDecision(item, 'interview', { reason: 'barks interview: the interview job translates it in full' });
       posted.add(id);
       continue;
     }
@@ -835,6 +844,7 @@ async function main() {
     const sameSource = findPostBySource(item.link);
     if (sameSource) {
       console.log(`  → Already used this article: ${sameSource.file}`);
+      logDecision(item, 'already_used', { reason: 'this article is already on the site', post: sameSource.file });
       posted.add(id);
       continue;
     }
@@ -881,12 +891,14 @@ async function main() {
       enriched = await enrichWithClaude(anthropic, item, rawContent, isVKDedicatedSource(item.link), extraImages);
     } catch (err) {
       console.warn('  → Claude error:', err.message);
+      logDecision(item, 'error', { reason: err.message.slice(0, 160) });
       posted.add(id); // skip it next time too
       continue;
     }
 
-    if (!enriched) {
+    if (!enriched || enriched.notVK !== undefined) {
       console.log('  → Not VK content, skipping');
+      logDecision(item, 'not_vk', { reason: enriched?.unusable ? 'AI reply came back in the wrong format' : enriched?.notVK ? `AI: ${enriched.notVK}` : 'AI judged it not visual kei' });
       posted.add(id);
       continue;
     }
@@ -896,11 +908,13 @@ async function main() {
       const duplicate = isInterview(item.title, enriched.title) ? null : await findDuplicateStory(anthropic, enriched);
       if (duplicate) {
         console.log(`  → Same story as ${duplicate.file}, skipping: "${enriched.title}"`);
+        logDecision(item, 'duplicate', { reason: 'same story as a recent post', post: duplicate.file, written: enriched.title });
         posted.add(id);
         continue;
       }
     } catch (err) {
       console.warn(`  → Duplicate check failed, will retry next run: ${err.message}`);
+      logDecision(item, 'waiting', { reason: 'duplicate check failed; tries again next run' });
       continue;
     }
 
@@ -933,6 +947,7 @@ async function main() {
       const postUrl = await publishToJekyll(enriched, item, imageUrl, relatedReview, bandProfile, youtubeId, relatedPostsForItem);
       posted.add(id);
       postedCount++;
+      logDecision(item, 'published', { post: postUrl, written: enriched.title });
       saveRecentPost({ title: enriched.title, url: postUrl, published: new Date().toISOString(), labels: enriched.labels, image: imageUrl });
       // Save YouTube ID for monthly video roundup
       if (youtubeId) {
@@ -942,6 +957,7 @@ async function main() {
       }
     } catch (err) {
       console.error('  → Publish failed:', err.message);
+      logDecision(item, 'waiting', { reason: `publish failed (${err.message.slice(0, 80)}); tries again next run` });
       // Don't mark as posted — will retry next run
     }
 
@@ -953,6 +969,7 @@ async function main() {
 
   // Save updated history
   writeFileSync(POSTED_FILE, JSON.stringify([...posted], null, 2));
+  saveDecisions();
   console.log(`\nDone. Posted ${postedCount} new item(s).`);
 
   if (postedCount > 0) {
