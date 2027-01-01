@@ -314,6 +314,32 @@ function vkdbMatchers(known) {
   return out;
 }
 const NON_VK_MATCHERS = NON_VK_BANDS.map(matcher);
+// A band from the site's band pages or the hand-kept list leading the headline
+// ("LUNA SEA Announce...", "甘い暴力、..."): chosen by hand, so no need to ask Sonnet
+let SITE_BAND_MATCHERS = null;
+function hasSiteBandInTitle(title = '') {
+  if (!SITE_BAND_MATCHERS) {
+    let names = [];
+    try { names = loadBands().flatMap(b => [b.name, ...b.aliases]); } catch { /* no site checkout */ }
+    const genre = /kei|ヴィジュアル|ビジュアル|eroguro/;
+    SITE_BAND_MATCHERS = [...new Set([...names, ...VK_KEYWORDS].map(n => norm(n).trim()).filter(n => n.length >= 3 && !genre.test(n)))]
+      .map(n => new RegExp(`${TITLE_START}(?:the\\s+)?${esc(n)}(?![a-z0-9\u30a0-\u30ffー])`));
+  }
+  const t = norm(title);
+  return SITE_BAND_MATCHERS.some(re => re.test(t));
+}
+
+// The vkdb.jp band named at the start of the headline, if any (a hint for Sonnet)
+function vkdbBandInTitle(title = '') {
+  const t = norm(title);
+  let best = '';
+  for (const b of loadVkdbBands()) {
+    if (b.type === 'session') continue;
+    const n = norm(b.name).trim();
+    if (n.length >= 3 && n.length > best.length && new RegExp(`${TITLE_START}${esc(n)}(?![a-z0-9\u30a0-\u30ffー])`).test(t)) best = b.name;
+  }
+  return best;
+}
 const hits = (matchers, title, snippet) => {
   const t = norm(title), all = `${t} ${norm(snippet)}`;
   return matchers.some(m => m.re.test(m.exactCase ? String(title || '') : m.titleOnly ? t : all));
@@ -462,6 +488,39 @@ async function sendTelegram(message) {
   } catch {
     // Non-fatal — don't let a Telegram hiccup break the pipeline
   }
+}
+
+// ─── Is it visual kei? (general sources only) ─────────────────────────────────
+
+// Stories from general J-rock/J-pop sites get this one question, asked on its
+// own and before anything is written: the writing prompt alone let a J-pop
+// girl band through on 1 Jan 2027. Sonnet, because it knows the scene better.
+const VK_CHECK_MODEL = 'claude-sonnet-5-5';
+export async function checkVisualKei(anthropic, item, rawContent) {
+  const text = String(rawContent || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 4000);
+  const msg = await anthropic.messages.create({
+    model: VK_CHECK_MODEL,
+    max_tokens: 2000, // it thinks first, and the thinking counts
+    messages: [{ role: 'user', content: `You screen news for VK Chronicle, a site that covers visual kei bands only.
+
+Visual kei (ヴィジュアル系) is the Japanese rock scene of bands with theatrical make-up, costumes and stage looks: Dir en grey, the GazettE, BUCK-TICK, LUNA SEA, X JAPAN, MUCC, DIAURA, lynch., Plastic Tree, and the many indie bands of the scene. Solo work by a visual kei musician counts if it stays in the scene.
+
+Not visual kei: J-pop, idol groups (even rock-styled ones), girl bands and boy bands outside the scene, anime and game music acts, Vocaloid, K-pop, mainstream J-rock (ONE OK ROCK, King Gnu, FLOW...), and metal or rock bands without a visual kei image (BABYMETAL, Band-MAID, LOVEBITES, Wagakki Band, Crossfaith...). A visual kei band mentioned in passing in a story about someone else does not count.
+
+Story title: ${item.title}
+Story text: ${text}${item.vkdbBand ? `\n\nNote: vkdb.jp, a visual kei database, lists a band called "${item.vkdbBand}". Its list includes some acts outside the scene, so weigh this with what you know.` : ''}
+
+Is this story mainly about a visual kei band or musician? Reply with exactly one line:
+VK: <band name> — <what shows it is visual kei>
+or
+NOT_VK: <who it is about> — <why it is not visual kei>
+Write the line in English. If you are not sure, reply NOT_VK.` }],
+  });
+  const reply = (msg.content.find(b => b.type === 'text')?.text || '').trim();
+  const line = reply.split('\n').map(l => l.replace(/^[*_\s]+/, '')).find(l => /^(NOT_)?VK:/.test(l)) || '';
+  if (/^VK:/.test(line)) return { vk: true, note: line.slice(3).trim().slice(0, 160) };
+  if (/^NOT_VK:/.test(line)) return { vk: false, note: line.slice(7).trim().slice(0, 160) };
+  return { vk: false, note: 'check reply came back in the wrong format' };
 }
 
 // ─── Claude enrichment ────────────────────────────────────────────────────────
@@ -915,6 +974,28 @@ async function main() {
     }
     if (youtubeId) console.log(`  → YouTube video found: ${youtubeId}`);
 
+    // General sources: ask Sonnet whether it's visual kei before anything is written,
+    // unless the headline names a band that has a page on the site (chosen by hand)
+    if (!isVKDedicatedSource(item.link) && !hasSiteBandInTitle(item.title)) {
+      let check;
+      try {
+        item.vkdbBand = vkdbBandInTitle(item.title);
+        check = await checkVisualKei(anthropic, item, rawContent);
+      } catch (err) {
+        console.warn('  → Visual kei check failed, trying next run:', err.message);
+        logDecision(item, 'waiting', { reason: `visual kei check failed (${err.message.slice(0, 80)}); next run` });
+        continue;
+      }
+      if (!check.vk) {
+        console.log(`  → Not VK (check): ${check.note}`);
+        logDecision(item, 'not_vk', { reason: `Sonnet check: ${check.note}` });
+        posted.add(id);
+        continue;
+      }
+      console.log(`  → VK check passed: ${check.note}`);
+      item.vkCheck = check.note;
+    }
+
     // Validate all candidate images through the proxy (GET check, not HEAD)
     const validImages = [];
     for (const url of imageUrls.filter(u => !isBlockedImage(u)).slice(0, 6)) { // cap at 6 to avoid too many requests
@@ -994,7 +1075,7 @@ async function main() {
       const postUrl = await publishToJekyll(enriched, item, imageUrl, relatedReview, bandProfile, youtubeId, relatedPostsForItem);
       posted.add(id);
       postedCount++;
-      logDecision(item, 'published', { post: postUrl, written: enriched.title });
+      logDecision(item, 'published', { post: postUrl, written: enriched.title, ...(item.vkCheck && { reason: `Sonnet check: ${item.vkCheck}` }) });
       saveRecentPost({ title: enriched.title, url: postUrl, published: new Date().toISOString(), labels: enriched.labels, image: imageUrl });
       // Save YouTube ID for monthly video roundup
       if (youtubeId) {
