@@ -690,7 +690,7 @@
       "kind": "news",
       "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fwww.club-zy.com%2Fs3%2Fskiyaki%2Fuploads%2Fckeditor%2Fpictures%2F904159%2Fcontent_Z_CLEAR_9142.jpg&w=1080&output=jpg&q=90",
       "caption": "Z CLEAR Release \"反抗期\" Ahead of Tour Grand Final\n\nZ CLEAR released the venue-exclusive single \"反抗期\" ahead of their \"序曲 -上京-\" tour grand final on February 25, 2027. The physical CD (¥2,000) captures the band's defiant rock and roll sound and philosophy of artistic rebellion.\n\nFull story at vkchronicle.com, link in bio.\n\n#ZCLEAR #反抗期 #visualkei #ヴィジュアル系 #vkei #jrock",
-      "status": "pending",
+      "status": "posted",
       "queuedAt": "2027-01-01T11:48:31.982Z",
       "band": null,
       "instagram": null,
@@ -699,12 +699,24 @@
       ],
       "num": 25,
       "messageId": 65,
-      "bot": "instagram"
+      "bot": "instagram",
+      "storyPictureOnly": false,
+      "collab": false,
+      "decidedAt": "2027-01-01T12:03:22.018Z",
+      "attempts": 1,
+      "mediaId": "18136354870698002",
+      "permalink": "https://www.instagram.com/p/DhpwgOLESHD/",
+      "postedAt": "2027-01-01T12:03:32.211Z"
+    },
+    "a02c3162bf1e": {
+      "file": "2027-01-01-l-arc-en-ciel-true-1996-classic-album-review.md",
+      "title": "L'Arc~en~Ciel – TRUE (1996): Classic Album Review",
+      "status": "not-eligible"
     }
   },
   "offsets": {
     "main": 195339730,
-    "instagram": 870373288
+    "instagram": 870373289
   },
   "nextNum": 25
 }
