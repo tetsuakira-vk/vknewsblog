@@ -640,11 +640,29 @@
       "num": 23,
       "messageId": 59,
       "bot": "instagram"
+    },
+    "079918faad87": {
+      "file": "2027-01-01-the-thirteen-announce-new-album-omen-666-spring-tour.md",
+      "title": "The THIRTEEN Announce New Album OMEN-666- & Spring Tour",
+      "url": "https://vkchronicle.com/2027/01/the-thirteen-announce-new-album-omen-666-spring-tour/",
+      "kind": "news",
+      "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fvif-music.com%2Fwp-content%2Fuploads%2F2026%2F12%2F13_2027spring.jpg&w=1080&output=jpg&q=90",
+      "caption": "The THIRTEEN Announce New Album OMEN-666- & Spring Tour\n\nThe THIRTEEN announce their new album OMEN-666- releasing this spring, alongside an extensive national tour hitting Tokyo, Nagoya, Yokohama, and Osaka in April and May. The Tokyo-based visual kei band marks their eleventh year with what promises to be their darkest work yet.\n\nFull story at vkchronicle.com, link in bio.\n\n#TheTHIRTEEN #OMEN666 #visualkei #ヴィジュアル系 #vkei #jrock",
+      "status": "pending",
+      "queuedAt": "2027-01-01T04:50:30.922Z",
+      "band": null,
+      "instagram": null,
+      "slides": [
+        "https://images.weserv.nl/?url=https%3A%2F%2Fvif-music.com%2Fwp-content%2Fuploads%2F2026%2F12%2F13_2027spring.jpg&w=1080&output=jpg&q=90"
+      ],
+      "num": 24,
+      "messageId": 60,
+      "bot": "instagram"
     }
   },
   "offsets": {
     "main": 195339730,
     "instagram": 870373286
   },
-  "nextNum": 23
+  "nextNum": 24
 }
