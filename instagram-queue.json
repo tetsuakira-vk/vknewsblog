@@ -682,11 +682,29 @@
       "file": "2027-01-01-new-visual-kei-videos-december-2026.md",
       "title": "New Visual Kei Videos — December 2026",
       "status": "not-eligible"
+    },
+    "62e08f17626b": {
+      "file": "2027-01-01-z-clear-release-ahead-of-tour-grand-final.md",
+      "title": "Z CLEAR Release \"反抗期\" Ahead of Tour Grand Final",
+      "url": "https://vkchronicle.com/2027/01/z-clear-release-ahead-of-tour-grand-final/",
+      "kind": "news",
+      "igImage": "https://images.weserv.nl/?url=https%3A%2F%2Fwww.club-zy.com%2Fs3%2Fskiyaki%2Fuploads%2Fckeditor%2Fpictures%2F904159%2Fcontent_Z_CLEAR_9142.jpg&w=1080&output=jpg&q=90",
+      "caption": "Z CLEAR Release \"反抗期\" Ahead of Tour Grand Final\n\nZ CLEAR released the venue-exclusive single \"反抗期\" ahead of their \"序曲 -上京-\" tour grand final on February 25, 2027. The physical CD (¥2,000) captures the band's defiant rock and roll sound and philosophy of artistic rebellion.\n\nFull story at vkchronicle.com, link in bio.\n\n#ZCLEAR #反抗期 #visualkei #ヴィジュアル系 #vkei #jrock",
+      "status": "pending",
+      "queuedAt": "2027-01-01T11:48:31.982Z",
+      "band": null,
+      "instagram": null,
+      "slides": [
+        "https://images.weserv.nl/?url=https%3A%2F%2Fwww.club-zy.com%2Fs3%2Fskiyaki%2Fuploads%2Fckeditor%2Fpictures%2F904159%2Fcontent_Z_CLEAR_9142.jpg&w=1080&output=jpg&q=90"
+      ],
+      "num": 25,
+      "messageId": 65,
+      "bot": "instagram"
     }
   },
   "offsets": {
     "main": 195339730,
     "instagram": 870373288
   },
-  "nextNum": 24
+  "nextNum": 25
 }

@@ -465,5 +465,16 @@
     "rating": 8,
     "type": "weekly",
     "postedAt": "2026-12-27T16:50:07.251Z"
+  },
+  {
+    "key": "classic::l'arc~en~ciel|true",
+    "artist": "L'Arc~en~Ciel",
+    "title": "L'Arc~en~Ciel – TRUE (1996): Classic Album Review",
+    "album": "TRUE",
+    "year": 1996,
+    "url": "https://vkchronicle.com/2027/01/l-arc-en-ciel-true-1996-classic-album-review/",
+    "rating": 9,
+    "type": "classic",
+    "postedAt": "2027-01-01T11:48:50.234Z"
   }
 ]
