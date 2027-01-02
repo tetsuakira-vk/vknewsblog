@@ -1,5 +1,5 @@
 {
-  "nextNum": 0,
+  "nextNum": 4,
   "items": {
     "2027-01-02-returns-eccentric-agent-reunites-for-20th-anniversary.md": {
       "file": "2027-01-02-returns-eccentric-agent-reunites-for-20th-anniversary.md",
@@ -13,8 +13,13 @@
         "https://x.com/and___official/status/2139300920496103439",
         "https://x.com/and___official/status/2139300676895478049"
       ],
-      "status": "new",
-      "createdAt": "2027-01-02T15:14:52.658Z"
+      "status": "asked",
+      "createdAt": "2027-01-02T15:14:52.658Z",
+      "num": 1,
+      "messageId": 69,
+      "albumIds": [],
+      "bot": "instagram",
+      "askedAt": "2027-01-02T15:23:23.807Z"
     },
     "2027-01-01-returns-for-21st-anniversary-one-day-reunion-show.md": {
       "file": "2027-01-01-returns-for-21st-anniversary-one-day-reunion-show.md",
@@ -27,8 +32,13 @@
       "xLinks": [
         "https://x.com/SACCI_souiumono/status/2138661159381426257"
       ],
-      "status": "new",
-      "createdAt": "2027-01-02T15:14:53.057Z"
+      "status": "asked",
+      "createdAt": "2027-01-02T15:14:53.057Z",
+      "num": 2,
+      "messageId": 70,
+      "albumIds": [],
+      "bot": "instagram",
+      "askedAt": "2027-01-02T15:23:24.031Z"
     },
     "2026-12-30-hear-reunites-after-16-years-with-live-show-music-drop.md": {
       "file": "2026-12-30-hear-reunites-after-16-years-with-live-show-music-drop.md",
@@ -41,8 +51,13 @@
       "xLinks": [
         "https://x.com/HEAR_aito/status/2136386675949604971"
       ],
-      "status": "new",
-      "createdAt": "2027-01-02T15:14:53.475Z"
+      "status": "asked",
+      "createdAt": "2027-01-02T15:14:53.475Z",
+      "num": 3,
+      "messageId": 71,
+      "albumIds": [],
+      "bot": "instagram",
+      "askedAt": "2027-01-02T15:23:24.293Z"
     },
     "2026-12-30-drummer-announces-departure.md": {
       "file": "2026-12-30-drummer-announces-departure.md",
@@ -55,8 +70,13 @@
       "xLinks": [
         "https://x.com/meimei_20251227/status/2133850082919501918"
       ],
-      "status": "new",
-      "createdAt": "2027-01-02T15:14:53.827Z"
+      "status": "asked",
+      "createdAt": "2027-01-02T15:14:53.827Z",
+      "num": 4,
+      "messageId": 72,
+      "albumIds": [],
+      "bot": "instagram",
+      "askedAt": "2027-01-02T15:23:24.534Z"
     }
   }
 }
