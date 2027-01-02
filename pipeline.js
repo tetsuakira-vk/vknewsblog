@@ -24,6 +24,7 @@ import { loadBands } from './lib/bands.js';
 import { loadVkdbBands, refreshVkdbBands } from './lib/vkdb-bands.js';
 import { claudeText, stripTrailingFields } from './lib/claude-text.js';
 import { logDecision, saveDecisions } from './lib/decisions.js';
+import { needsPhoto, recordPhotoRequest } from './lib/photo-requests.js';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -812,6 +813,7 @@ async function publishToJekyll({ title, labels, content }, item, imageUrl, relat
   frontMatter += `---\n\n`;
 
   writeFileSync(filepath, frontMatter + content + '\n');
+  item.postFile = filename;
 
   execSync(
     `git -C "${SITE_REPO_PATH}" add "_posts/${filename}" && git -C "${SITE_REPO_PATH}" commit -m "Post: ${safeTitle.slice(0, 60)}"`,
@@ -1047,6 +1049,7 @@ async function main() {
     }
 
     // Nothing usable in the source article
+    let imageVia = 'story';
     if (!imageUrl) {
       const found = await findPostImage({
         artist: findArtist(enriched.title, enriched.labels),
@@ -1056,6 +1059,7 @@ async function main() {
         used: usedImages,
       });
       imageUrl = found.url;
+      imageVia = found.via;
       console.log(`  → Image from ${found.via}: ${imageUrl.slice(0, 80)}`);
     }
 
@@ -1077,6 +1081,13 @@ async function main() {
       postedCount++;
       logDecision(item, 'published', { post: postUrl, written: enriched.title, ...(item.vkCheck && { reason: `Sonnet check: ${item.vkCheck}` }) });
       saveRecentPost({ title: enriched.title, url: postUrl, published: new Date().toISOString(), labels: enriched.labels, image: imageUrl });
+      // A stand-in picture (placeholder, CD cover): ask on Telegram for a real photo
+      if (needsPhoto(imageVia) && item.postFile) {
+        await recordPhotoRequest({
+          file: item.postFile, title: enriched.title, url: postUrl, sourceUrl: item.link,
+          current: imageUrl, via: imageVia, artist: findArtist(enriched.title, enriched.labels), youtubeId,
+        }).catch(err => console.warn(`  → Couldn't record a photo request: ${err.message}`));
+      }
       // Save YouTube ID for monthly video roundup
       if (youtubeId) {
         const artist = extractArtistFromTitle(enriched.title);

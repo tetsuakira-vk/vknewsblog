@@ -16,6 +16,9 @@
  *      the run (Telegram drops presses no bot answers within about 3 minutes)
  *   2. posts the approved stories to Instagram
  *   3. sends new eligible posts from the site's _posts to Telegram
+ * It also runs the "Photo needed" requests (lib/photo-requests.js): reads the
+ * answers, puts chosen photos on their posts, sends new requests, and holds a
+ * post's approval until its photo is sorted.
  *
  * The monthly features made by instagram-features.js (interview of the month,
  * "Out in <month>") are sent the same way once their cards are on GitHub.
@@ -41,6 +44,7 @@ import { createHash } from 'crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { siteRepo } from './lib/paths.js';
 import { originalImageUrl, isBlockedImage, PLACEHOLDER_IMAGE } from './lib/images.js';
+import { sendPhotoRequests, handlePhotoUpdate, applyChosenPhotos, holdForPhoto } from './lib/photo-requests.js';
 
 const DRY = process.argv.includes('--dry');
 const STATE_FILE = 'instagram-queue.json';
@@ -431,6 +435,9 @@ async function readApprovals(state, bot = TG_BOT, token = TG_TOKEN) {
   for (const u of updates) {
     state.offsets[bot] = u.update_id + 1;
 
+    // An answer to a "Photo needed" message (lib/photo-requests.js)
+    if (bot === TG_BOT && await handlePhotoUpdate(u, { tg, chat: TG_CHAT, token, bot })) continue;
+
     // A button press (only arrives if it was made just before this run)
     const cb = u.callback_query;
     if (cb?.data?.startsWith('ig:')) {
@@ -586,6 +593,10 @@ async function main() {
     }
   }
 
+  // Photos chosen on Telegram go on their posts; new photo requests go out
+  if (!DRY) await applyChosenPhotos().catch(err => console.warn(`  → Couldn't put the chosen photos on: ${err.message}`));
+  await sendPhotoRequests({ tg, chat: TG_CHAT, bot: TG_BOT, dry: DRY }).catch(err => console.warn(`  → Photo requests: ${err.message}`));
+
   // 2. Post the approved ones
   for (const item of Object.values(state.items).filter(i => i.status === 'approved')) {
     if (DRY) { console.log(`  would post: ${item.title}`); continue; }
@@ -670,6 +681,11 @@ async function main() {
     if (kind === 'interview' && interviewsThisMonth() >= MAX_INTERVIEWS_PER_MONTH) {
       state.items[key] = { file: post.file, title: post.title, kind, status: 'interview-limit' };
       console.log(`  Interview limit reached this month, not sending: ${post.title}`);
+      continue;
+    }
+    // A better photo is being asked for on Telegram: wait for it
+    if (await holdForPhoto(post.file)) {
+      console.log(`  Waiting for a photo before Instagram: ${post.title}`);
       continue;
     }
     const first = await instagramImage(post.image);
